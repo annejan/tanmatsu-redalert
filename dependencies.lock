@@ -76,6 +76,16 @@ dependencies:
     - esp32s3
     - esp32s31
     version: 2.0.3
+  badgeteam/hid-host:
+    component_hash: 90d2c4f93552137e8ce43f710c496312f20c384c7d1d9e1a4bca9ff3c91860da
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.3.2
   espressif/cmake_utilities:
     component_hash: 351350613ceafba240b761b4ea991e0f231ac7a9f59a9ee901f751bddc0bb18f
     dependencies:
@@ -206,6 +216,47 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 3.0.3
+  espressif/usb:
+    component_hash: 5bcbf1bde509faef0750bbae5595b38e91cbbbd9aa0e3d308be64f9279b78aa0
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.5.3'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32s31
+    - esp32p4
+    - esp32h4
+    - linux
+    version: 1.6.1
+  espressif/usb_host_hid:
+    component_hash: 74b9c84cd2921a5e987f504c1713ca7819f7e8be80565e5253e9e9c7e07ab881
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    - name: espressif/usb
+      registry_url: https://components.espressif.com
+      require: public
+      rules:
+      - if: idf_version >=6.0
+      - if: target not in ["linux"]
+      version: ^1.0.0
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32p4
+    - esp32h4
+    - esp32s31
+    - linux
+    version: 1.2.1
   idf:
     source:
       type: idf
@@ -322,8 +373,10 @@ dependencies:
     version: 2.2.2
 direct_dependencies:
 - badgeteam/badge-bsp
+- badgeteam/hid-host
+- espressif/usb_host_hid
 - idf
 - robotman2412/pax-gfx
-manifest_hash: 737e29e9db5d945de59cef3b498059dc17e7d253c7d831f407b64b42b6857a36
+manifest_hash: 8b2dd3ecbc6804a6b56a6bf61482426320f5954bf4931a55a9688fd0e2af0ea3
 target: esp32p4
 version: 3.0.0

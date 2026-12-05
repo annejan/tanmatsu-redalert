@@ -18,6 +18,7 @@
 #include "pax_gfx.h"
 #include "pax_text.h"
 #include "sdlog.h"
+#include "usb_mouse.h"
 #include "vc_tanmatsu.h"
 
 static char const TAG[] = "main";
@@ -130,4 +131,5 @@ void app_main(void) {
     }
 
     vc_tanmatsu_start();
+    usb_mouse_start();
 }

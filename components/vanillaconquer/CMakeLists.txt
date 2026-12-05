@@ -23,8 +23,9 @@ if(NOT common_src OR NOT redalert_src)
     message(FATAL_ERROR "Could not read the Vanilla Conquer source lists. Run: git submodule update --init")
 endif()
 
-# Platform-independent pieces of upstream's "commonv" library. The SDL2 and
-# OpenAL backends are left out; port/ provides the Tanmatsu ones.
+# Platform-independent pieces of upstream's "commonv" library. The SDL2
+# backends are left out; port/ provides the Tanmatsu ones. The OpenAL sound
+# and movie audio backends are used as they are, on port/minial.cpp.
 set(commonv_src
     framelimit.cpp
     gbuffer.cpp
@@ -38,8 +39,9 @@ set(commonv_src
     vqaver.cpp
     wwkeyboard.cpp
     wwmouse.cpp
-    soundio_null.cpp
-    vqaaudio_null.cpp
+    soundio_common.cpp
+    soundio_openal.cpp
+    vqaaudio_openal.cpp
     file_posix.cpp
 )
 
@@ -58,6 +60,8 @@ list(APPEND srcs
     port/wwkeyboard_tanmatsu.cpp
     port/vc_tanmatsu.cpp
     port/display.c
+    port/audio.c
+    port/minial.cpp
     port/sdlog.c
     port/trace.cpp
 )
@@ -66,7 +70,7 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS shim ${VC} ${VC}/common ${VC}/redalert
-    PRIV_REQUIRES badge-bsp esp_lcd esp_driver_ppa esp_mm esp_timer
+    PRIV_REQUIRES badge-bsp esp_driver_i2s esp_lcd esp_driver_ppa esp_mm esp_timer
     LDFRAGMENTS linker.lf
 )
 
@@ -80,6 +84,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     SDL2_BUILD
     NEW_VIDEO_BUILD
     TANMATSU_BUILD
+    OPENAL_BUILD  # changes struct VQAAudio, so it is set for every file
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE

@@ -6,8 +6,8 @@ Nicolai Electronics and Badge.Team. The game runs on
 portable version of the source code that Electronic Arts released under the
 GPL.
 
-> **Status: work in progress.** The menus, movies and missions work on the
-> Tanmatsu. Sound, USB mouse and network play are not done.
+> **Status: work in progress.** The menus, movies, missions, sound and a USB
+> mouse work on the Tanmatsu. Network play is not done.
 
 The app also builds for the Konsool, which is the same hardware.
 
@@ -34,7 +34,7 @@ The game keeps its settings (`REDALERT.INI`) and saved games in `/redalert`.
 
 ## Controls
 
-Red Alert is played with a mouse. You can connect a USB mouse (not done yet),
+Red Alert is played with a mouse. Plug a USB mouse into the USB-A host port,
 or use the badge's own keys:
 
 | Key | Action |
@@ -43,6 +43,7 @@ or use the badge's own keys:
 | Left space bar | Left mouse button |
 | Right space bar | Right mouse button |
 | Middle space bar | Space |
+| Volume keys | Speaker volume |
 | Other keys | The game's own keyboard commands |
 | Power button | Return to the launcher |
 
@@ -79,6 +80,13 @@ Use `DEVICE=konsool` for the Konsool.
   - `wwkeyboard_tanmatsu.cpp` turns the BSP's PC scancodes into the
     engine's key numbers and lets the keys stand in for the mouse.
   - `paths_tanmatsu.cpp` puts all files in `/sd/redalert`.
+  - `minial.cpp` implements the small part of OpenAL that upstream's sound
+    and movie audio backends use, with a software mixer. `audio.c` sends
+    the mix to the codec at 44100 Hz.
+  - `main/usb_mouse.c` reads a USB mouse through `components/badge_hid`
+    (from tanmatsu-lara).
+  - The log goes to `/sd/redalert/log.txt`, because the P4 has no serial
+    console on the Tanmatsu.
   - `vc_tanmatsu.cpp` starts the game on a task with a 256 KB stack in
     PSRAM. When the game exits, the badge returns to the launcher.
 - The engine has about 700 KB of static data. `linker.lf` puts it in PSRAM.
@@ -98,7 +106,8 @@ Some parts keep their own licence:
 | Vanilla Conquer (`components/vanillaconquer/vc`) | GPL-3.0-or-later with the EA terms |
 | Tanmatsu port (`main/`, `components/vanillaconquer/port/`, `shim/`) | GPL-3.0-or-later; the backends that stand in for upstream files also have the EA terms |
 | `port/display.c`, `port/display.h` (from tanmatsu-lara) | MIT |
-| `port/sdlog.c`, `port/sdlog.h` (from tanmatsu-lara) | BSD-2-Clause |
+| `port/sdlog.c`, `port/sdlog.h`, `port/audio.c`, `port/audio.h` (from tanmatsu-lara) | BSD-2-Clause |
+| `components/badge_hid` (USB HID host) | MIT, Unlicense or CC0-1.0 (see each file) |
 | `shim/SDL_scancode.h` (values from SDL2) | Zlib |
 | Build scaffolding from tanmatsu-template | CC0-1.0 |
 

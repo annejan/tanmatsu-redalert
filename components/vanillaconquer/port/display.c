@@ -236,6 +236,33 @@ static void present_cpu(const uint16_t* picture, uint16_t* target, size_t stride
     }
 }
 
+// Sleeps to the microsecond without holding the core. A tick is 10 ms, too
+// coarse for the flip wait, and busy-waiting it starved the USB host tasks
+// that share core 1.
+static SemaphoreHandle_t   sleep_done  = NULL;
+static esp_timer_handle_t  sleep_timer = NULL;
+
+static void sleep_timer_cb(void* arg) {
+    (void)arg;
+    xSemaphoreGive(sleep_done);
+}
+
+static void sleep_us(uint32_t us) {
+    if (sleep_timer == NULL) {
+        sleep_done = xSemaphoreCreateBinary();
+        const esp_timer_create_args_t args = {.callback = sleep_timer_cb, .name = "flip-wait"};
+        if (sleep_done == NULL || esp_timer_create(&args, &sleep_timer) != ESP_OK) {
+            esp_rom_delay_us(us);
+            return;
+        }
+    }
+    if (us < 50 || esp_timer_start_once(sleep_timer, us) != ESP_OK) {
+        esp_rom_delay_us(us);
+        return;
+    }
+    xSemaphoreTake(sleep_done, portMAX_DELAY);
+}
+
 static void present_now(const uint16_t* picture) {
     if (picture == NULL || pic_width == 0) {
         return;
@@ -249,12 +276,8 @@ static void present_now(const uint16_t* picture) {
 
     if (panel_fb_back != NULL && last_flip_us != 0) {
         int64_t wait = FLIP_SETTLE_US - (esp_timer_get_time() - last_flip_us);
-        if (wait > 11000) {
-            vTaskDelay(1);  // sleep what a tick allows, busy-wait the rest
-        }
-        wait = FLIP_SETTLE_US - (esp_timer_get_time() - last_flip_us);
         if (wait > 0) {
-            esp_rom_delay_us((uint32_t)wait);
+            sleep_us((uint32_t)wait);
         }
     }
 

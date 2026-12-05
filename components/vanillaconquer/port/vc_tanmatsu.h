@@ -19,15 +19,15 @@ extern "C" {
 // started; the game restarts the badge into the launcher when it quits.
 void vc_tanmatsu_start(void);
 
-#ifdef __cplusplus
-}
-
-// Engine side (C++ only).
-
 // Feed a relative mouse movement / button from a USB mouse (any task).
 void vc_input_mouse_move(int dx, int dy);
 void vc_input_mouse_button(int button, bool pressed); // 0 left, 1 right, 2 middle
 void vc_input_mouse_wheel(int steps);
+
+#ifdef __cplusplus
+}
+
+// Engine side (C++ only).
 
 // The game asked to quit.
 [[noreturn]] void vc_tanmatsu_quit(void);

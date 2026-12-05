@@ -56,3 +56,11 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = ["2024 Nicolai Electronics", "2026 Anne Jan Brouwer"]
 SPDX-License-Identifier = "CC0-1.0"
+
+# USB HID host for mice and keyboards, from tanmatsu-lara. The sources carry
+# their own SPDX headers.
+[[annotations]]
+path = "components/badge_hid/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2025 Badge.Team"
+SPDX-License-Identifier = "MIT"

@@ -1,6 +1,7 @@
 idf_component_register(
 	SRCS
 		"main.c"
+		"usb_mouse.c"
 	PRIV_REQUIRES
 		esp_lcd
 		fatfs
@@ -8,6 +9,8 @@ idf_component_register(
 		badge-bsp
 		pax-gfx
 		vanillaconquer
+		badge_hid
+		usb
 	INCLUDE_DIRS
 		"."
 )

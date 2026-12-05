@@ -18,6 +18,7 @@
 //   middle space   the space bar
 // A USB mouse feeds in through vc_input_mouse_*() and works at the same time.
 
+#include "audio.h"
 #include "vc_tanmatsu.h"
 
 #include "macros.h"
@@ -280,6 +281,13 @@ void WWKeyboardClassTanmatsu::Handle_Navigation(const bsp_input_event_args_navig
         break;
     case BSP_INPUT_NAVIGATION_KEY_SPACE_M:
         Put_Key_Message(SDL_SCANCODE_SPACE, !nav.state);
+        break;
+    case BSP_INPUT_NAVIGATION_KEY_VOLUME_UP:
+    case BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN:
+        // The badge's volume keys set the codec volume (port/audio.c).
+        if (nav.state) {
+            audio_set_volume(audio_get_volume() + (nav.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP ? 5 : -5));
+        }
         break;
     default:
         break; // everything else also arrives as a scancode
