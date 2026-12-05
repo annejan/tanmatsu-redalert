@@ -24,6 +24,11 @@ void vc_input_mouse_move(int dx, int dy);
 void vc_input_mouse_button(int button, bool pressed); // 0 left, 1 right, 2 middle
 void vc_input_mouse_wheel(int steps);
 
+// Called on the game task when the player starts network play, before the
+// engine opens its socket. Returns true once there is a network. The app sets
+// it (main/network.c), so the engine component does not depend on Wi-Fi.
+void vc_set_network_hook(bool (*connect)(void));
+
 #ifdef __cplusplus
 }
 

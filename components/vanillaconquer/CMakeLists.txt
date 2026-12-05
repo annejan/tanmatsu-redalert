@@ -43,15 +43,28 @@ set(commonv_src
     soundio_openal.cpp
     vqaaudio_openal.cpp
     file_posix.cpp
+    # Network play: IPX emulated over UDP broadcast (upstream's NETWORKING)
+    connect.cpp
+    ipxaddr.cpp
+    wsproto.cpp
+    wspudp.cpp
+)
+set(redalert_net_src
+    ipxconn.cpp
+    ipxgconn.cpp
+    ipxmgr.cpp
+    netdlg.cpp
+    sendfile.cpp
 )
 
 set(srcs "")
 foreach(f ${common_src} ${commonv_src})
     list(APPEND srcs ${VC}/common/${f})
 endforeach()
-foreach(f ${redalert_src})
+foreach(f ${redalert_src} ${redalert_net_src})
     list(APPEND srcs ${VC}/redalert/${f})
 endforeach()
+set(engine_srcs ${srcs})
 
 list(APPEND srcs
     port/gitinfo.cpp
@@ -62,6 +75,7 @@ list(APPEND srcs
     port/display.c
     port/audio.c
     port/minial.cpp
+    port/net_tanmatsu.c
     port/sdlog.c
     port/trace.cpp
 )
@@ -70,7 +84,7 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS shim ${VC} ${VC}/common ${VC}/redalert
-    PRIV_REQUIRES badge-bsp esp_driver_i2s esp_lcd esp_driver_ppa esp_mm esp_timer
+    PRIV_REQUIRES badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
     LDFRAGMENTS linker.lf
 )
 
@@ -85,6 +99,8 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     NEW_VIDEO_BUILD
     TANMATSU_BUILD
     OPENAL_BUILD  # changes struct VQAAudio, so it is set for every file
+    NETWORKING
+    WINSOCK_IPX
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
@@ -96,12 +112,16 @@ target_compile_options(${COMPONENT_LIB} PRIVATE
     -O2
     -w
 )
+# port/vc_prefix.h treats engine sources differently from the port sources.
+set_source_files_properties(${engine_srcs} PROPERTIES COMPILE_DEFINITIONS VC_ENGINE_SOURCE)
 set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>")
 
 # exit() goes back to the launcher, and no 14 MB uncompressed sprite cache
 # (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
+# Join Wi-Fi when network play starts (port/vc_tanmatsu.cpp)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z12Init_Networkv")
 
 # Log the engine's big steps (port/trace.cpp)
 foreach(sym

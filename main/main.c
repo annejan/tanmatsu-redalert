@@ -18,6 +18,7 @@
 #include "pax_gfx.h"
 #include "pax_text.h"
 #include "sdlog.h"
+#include "network.h"
 #include "usb_mouse.h"
 #include "vc_tanmatsu.h"
 
@@ -110,6 +111,9 @@ void app_main(void) {
         return;
     }
 
+    // Before the SD card: see network.h.
+    bool radio = network_start_radio();
+
     if (mount_sd_card() != ESP_OK) {
         fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_DATA_DIR " on the SD card.");
         return;
@@ -132,4 +136,9 @@ void app_main(void) {
 
     vc_tanmatsu_start();
     usb_mouse_start();
+    if (radio) {
+        network_enable();
+    } else {
+        ESP_LOGW(TAG, "No radio: network play is not available");
+    }
 }

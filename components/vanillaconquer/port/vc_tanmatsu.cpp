@@ -127,3 +127,24 @@ extern "C" void __wrap__Z27Check_Use_Compressed_Shapesv(void)
 {
     ESP_LOGI(TAG, "Keeping sprites compressed (no big shape buffer)");
 }
+
+// Network play: join Wi-Fi only when the player asks for it (see
+// vc_set_network_hook). The radio's SDIO link shares the SD/MMC controller
+// with the SD card, and a Wi-Fi link that keeps trying to connect in the
+// background starves the card. Linked with -Wl,--wrap=_Z12Init_Networkv.
+static bool (*network_hook)(void) = nullptr;
+
+extern "C" void vc_set_network_hook(bool (*connect)(void))
+{
+    network_hook = connect;
+}
+
+extern "C" bool __real__Z12Init_Networkv(void);
+extern "C" bool __wrap__Z12Init_Networkv(void)
+{
+    if (network_hook == nullptr || !network_hook()) {
+        ESP_LOGW(TAG, "No network: network play is not available");
+        return false;
+    }
+    return __real__Z12Init_Networkv();
+}

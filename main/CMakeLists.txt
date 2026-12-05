@@ -2,6 +2,7 @@ idf_component_register(
 	SRCS
 		"main.c"
 		"usb_mouse.c"
+		"network.c"
 	PRIV_REQUIRES
 		esp_lcd
 		fatfs
@@ -11,6 +12,8 @@ idf_component_register(
 		vanillaconquer
 		badge_hid
 		usb
+		tanmatsu-wifi
+		esp_netif
 	INCLUDE_DIRS
 		"."
 )
