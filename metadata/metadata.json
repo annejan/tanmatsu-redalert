@@ -1,0 +1,29 @@
+{
+  "name": "Red Alert",
+  "description": "Command & Conquer: Red Alert on the Vanilla Conquer engine. Bring your own game data: copy REDALERT.MIX to /redalert and each CD's MAIN.MIX to /redalert/allied and /redalert/soviet on the SD card. The 2008 freeware CDs work.",
+  "repository_url": "https://github.com/annejan/tanmatsu-redalert",
+  "categories": [
+    "games"
+  ],
+  "version": "0.1.0",
+  "icon": {
+    "16x16": "icon16.png",
+    "32x32": "icon32.png",
+    "64x64": "icon64.png"
+  },
+  "author": "Westwood Studios / Electronic Arts, Vanilla Conquer contributors - Tanmatsu port by Anne Jan Brouwer",
+  "license_type": "GPL-3.0-only WITH additional terms",
+  "license_file": "LICENSE",
+  "application": [
+    {
+      "targets": [
+        "tanmatsu",
+        "konsool"
+      ],
+      "revision": 1,
+      "bsp_version": 2,
+      "type": "appfs",
+      "executable": "redalert.bin"
+    }
+  ]
+}

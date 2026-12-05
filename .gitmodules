@@ -1,0 +1,3 @@
+[submodule "components/vanillaconquer/vc"]
+	path = components/vanillaconquer/vc
+	url = https://github.com/TheAssemblyArmada/Vanilla-Conquer.git

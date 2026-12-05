@@ -1,0 +1,122 @@
+// Red Alert for Tanmatsu: brings up the badge, finds the game data on the SD
+// card and hands over to the engine (components/vanillaconquer).
+
+#include <stdio.h>
+#include <sys/stat.h>
+#include "bsp/device.h"
+#include "bsp/display.h"
+#include "bsp/input.h"
+#include "bsp/storage.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "nvs_flash.h"
+#include "pax_fonts.h"
+#include "pax_gfx.h"
+#include "pax_text.h"
+#include "vc_tanmatsu.h"
+
+static char const TAG[] = "main";
+
+// Shows a message on the panel until a key is pressed, then returns to the
+// launcher. Only used before the engine owns the display.
+static void fatal_message(const char* message) {
+    ESP_LOGE(TAG, "%s", message);
+
+    size_t                     h_res = 0, v_res = 0;
+    bsp_display_color_format_t format = 0;
+    bsp_display_endianness_t   endian = 0;
+    if (bsp_display_get_parameters(&h_res, &v_res, &format, &endian) == ESP_OK) {
+        pax_buf_t fb = {0};
+        pax_buf_init(&fb, NULL, h_res, v_res, PAX_BUF_16_565RGB);
+        pax_buf_reversed(&fb, endian == BSP_DISPLAY_ENDIAN_BIG);
+        switch (bsp_display_get_default_rotation()) {
+            case BSP_DISPLAY_ROTATION_90:
+                pax_buf_set_orientation(&fb, PAX_O_ROT_CCW);
+                break;
+            case BSP_DISPLAY_ROTATION_180:
+                pax_buf_set_orientation(&fb, PAX_O_ROT_HALF);
+                break;
+            case BSP_DISPLAY_ROTATION_270:
+                pax_buf_set_orientation(&fb, PAX_O_ROT_CW);
+                break;
+            default:
+                break;
+        }
+        pax_background(&fb, 0xFF000000);
+        pax_draw_text(&fb, 0xFFFF4040, pax_font_sky_mono, 24, 16, 16, "Red Alert");
+        pax_draw_text(&fb, 0xFFFFFFFF, pax_font_sky_mono, 16, 16, 56, message);
+        pax_draw_text(&fb, 0xFFA0A0A0, pax_font_sky_mono, 16, 16, pax_buf_get_height(&fb) - 32,
+                      "Press any key to return to the launcher");
+        bsp_display_blit(0, 0, h_res, v_res, pax_buf_get_pixels(&fb));
+        bsp_display_wait(UINT32_MAX);
+    }
+
+    QueueHandle_t queue = NULL;
+    if (bsp_input_get_queue(&queue) == ESP_OK) {
+        bsp_input_event_t event;
+        xQueueReset(queue);
+        while (xQueueReceive(queue, &event, portMAX_DELAY) == pdTRUE) {
+            if (event.type == INPUT_EVENT_TYPE_KEYBOARD || event.type == INPUT_EVENT_TYPE_NAVIGATION) {
+                break;
+            }
+        }
+    }
+    bsp_device_restart_to_launcher();
+}
+
+// The BSP owns the SD card. A card that was busy in the launcher a moment ago
+// can need a second try.
+static esp_err_t mount_sd_card(void) {
+    esp_err_t err = ESP_FAIL;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        err = bsp_storage_mount(BSP_STORAGE_TYPE_SDCARD, VC_SD_MOUNT);
+        if (err == ESP_OK) {
+            return ESP_OK;
+        }
+        ESP_LOGW(TAG, "SD mount attempt %d failed: %s", attempt + 1, esp_err_to_name(err));
+        vTaskDelay(pdMS_TO_TICKS(300));
+    }
+    return err;
+}
+
+static bool file_exists(const char* path) {
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
+void app_main(void) {
+    esp_err_t res = nvs_flash_init();
+    if (res == ESP_ERR_NVS_NO_FREE_PAGES || res == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        nvs_flash_init();
+    }
+
+    const bsp_configuration_t bsp_configuration = {
+        .display =
+            {
+                .requested_color_format = BSP_DISPLAY_COLOR_FORMAT_16_565RGB,
+                .num_fbs                = 2,  // the PPA draws into one while the other is on screen
+            },
+    };
+    res = bsp_device_initialize(&bsp_configuration);
+    if (res != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to initialize BSP: %s", esp_err_to_name(res));
+        return;
+    }
+
+    if (mount_sd_card() != ESP_OK) {
+        fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_DATA_DIR " on the SD card.");
+        return;
+    }
+
+    if (!file_exists(VC_DATA_DIR "/REDALERT.MIX")) {
+        fatal_message("Game data not found.\n\n"
+                      "Copy REDALERT.MIX to " VC_DATA_DIR " and MAIN.MIX\n"
+                      "from each CD to " VC_DATA_DIR "/allied and\n" VC_DATA_DIR "/soviet on the SD card.\n\n"
+                      "The freeware CDs from 2008 work.");
+        return;
+    }
+
+    vc_tanmatsu_start();
+}

@@ -1,0 +1,96 @@
+# Red Alert for Tanmatsu
+
+Command & Conquer: Red Alert (1996) for the Tanmatsu badge (ESP32-P4) from
+Nicolai Electronics and Badge.Team. The game runs on
+[Vanilla Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer), the
+portable version of the source code that Electronic Arts released under the
+GPL.
+
+> **Status: work in progress.** The app builds. It is not tested on the
+> hardware yet. Sound and network play are not done.
+
+The app also builds for the Konsool, which is the same hardware.
+
+## Game data
+
+This repository and the app do not include game data. Electronic Arts made
+Red Alert freeware in 2008, so you can use the freeware CD images. The
+[C&C Comm](https://cnc-comm.com/) images (also on
+[archive.org](https://archive.org/details/red_alert_cd)) work.
+
+Copy these files to the SD card:
+
+| From | To |
+|---|---|
+| `INSTALL/REDALERT.MIX` (either CD) | `/redalert/REDALERT.MIX` |
+| `MAIN.MIX` from the Allied CD | `/redalert/allied/MAIN.MIX` |
+| `MAIN.MIX` from the Soviet CD | `/redalert/soviet/MAIN.MIX` |
+| `MAIN.MIX` from Counterstrike (optional) | `/redalert/counterstrike/MAIN.MIX` |
+| `MAIN.MIX` from Aftermath (optional) | `/redalert/aftermath/MAIN.MIX` |
+
+With one CD only, you can play that side's campaign and skirmish.
+
+The game keeps its settings (`REDALERT.INI`) and saved games in `/redalert`.
+
+## Controls
+
+Red Alert is played with a mouse. You can connect a USB mouse (not done yet),
+or use the badge's own keys:
+
+| Key | Action |
+|---|---|
+| Arrow keys | Move the cursor. Hold to go faster. Push against a screen edge to scroll the map. |
+| Left space bar | Left mouse button |
+| Right space bar | Right mouse button |
+| Middle space bar | Space |
+| Other keys | The game's own keyboard commands |
+| Power button | Return to the launcher |
+
+## Building
+
+Install ESP-IDF v6.0.2 (`make prepare`), or put the path of an existing copy
+in a file called `.IDF_PATH`. Then:
+
+```sh
+git clone --recursive https://github.com/annejan/tanmatsu-redalert.git
+cd tanmatsu-redalert
+make build DEVICE=tanmatsu
+make badgelink                      # once, gets the upload tool
+make install DEVICE=tanmatsu        # upload the app over USB
+make run DEVICE=tanmatsu            # start it
+```
+
+Use `DEVICE=konsool` for the Konsool.
+
+## How it works
+
+- `components/vanillaconquer/vc` is Vanilla Conquer as a git submodule,
+  without changes. The component reads its source lists from upstream's
+  CMake files.
+- The build uses the engine's SDL2 code paths without SDL. `shim/` has the
+  few SDL names that the engine uses outside its SDL backends.
+- `port/` has the Tanmatsu backends:
+  - `video_tanmatsu.cpp` turns the 8-bit game picture into RGB565 and draws
+    the mouse cursor on it.
+  - `display.c` uses the P4's Pixel Processing Accelerator (PPA) to scale
+    the 640×400 picture by 1.1875 and rotate it onto the 800×480 panel, on
+    the second core. It comes from
+    [tanmatsu-lara](https://github.com/annejan/tanmatsu-lara).
+  - `wwkeyboard_tanmatsu.cpp` turns the BSP's PC scancodes into the
+    engine's key numbers and lets the keys stand in for the mouse.
+  - `paths_tanmatsu.cpp` puts all files in `/sd/redalert`.
+  - `vc_tanmatsu.cpp` starts the game on a task with a 256 KB stack in
+    PSRAM. When the game exits, the badge returns to the launcher.
+- The engine has about 700 KB of static data. `linker.lf` puts it in PSRAM.
+
+## Licence
+
+GPL version 3 with the additional terms from Electronic Arts, the same as
+Vanilla Conquer. See [LICENSE](LICENSE).
+
+`port/display.c` and `port/display.h` are from tanmatsu-lara and also
+available under the MIT licence. `shim/SDL_scancode.h` has values from SDL2
+(zlib licence).
+
+Command & Conquer and Red Alert are trademarks of Electronic Arts. This
+project is not affiliated with or endorsed by Electronic Arts.
