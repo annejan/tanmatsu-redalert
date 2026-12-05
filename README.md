@@ -6,8 +6,8 @@ Nicolai Electronics and Badge.Team. The game runs on
 portable version of the source code that Electronic Arts released under the
 GPL.
 
-> **Status: work in progress.** The app builds. It is not tested on the
-> hardware yet. Sound and network play are not done.
+> **Status: work in progress.** The menus, movies and missions work on the
+> Tanmatsu. Sound, USB mouse and network play are not done.
 
 The app also builds for the Konsool, which is the same hardware.
 
