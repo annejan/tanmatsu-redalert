@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // Force-included before every engine source file (see CMakeLists.txt).
 //
 // Fixes clashes between the engine's POSIX fallbacks and ESP-IDF's newlib

@@ -58,6 +58,8 @@ list(APPEND srcs
     port/wwkeyboard_tanmatsu.cpp
     port/vc_tanmatsu.cpp
     port/display.c
+    port/sdlog.c
+    port/trace.cpp
 )
 
 idf_component_register(
@@ -91,8 +93,24 @@ target_compile_options(${COMPONENT_LIB} PRIVATE
 )
 set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>")
 
-# exit() goes back to the launcher (port/vc_tanmatsu.cpp)
+# exit() goes back to the launcher, and no 14 MB uncompressed sprite cache
+# (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
+
+# Log the engine's big steps (port/trace.cpp)
+foreach(sym
+        _Z9Init_GameiPPc
+        _Z11Select_Gameb
+        _Z9Main_Menuj
+        _Z10Play_MoviePKc9ThemeTypebb
+        _Z10Play_Movie6VQType9ThemeTypebb
+        _Z14Emergency_Exiti
+        _Z16Print_Error_ExitPc
+        _Z20Print_Error_End_ExitPc
+        _ZN12WWMessageBox7ProcessEPKcS1_S1_S1_b)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${sym}")
+endforeach()
 
 # common/pk.cpp converts a BigInt to unsigned int*, but its digits are
 # uint32_t, which is unsigned long on this toolchain. Same size, so let it pass.

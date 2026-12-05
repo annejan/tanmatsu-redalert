@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // common/sockets.h stand-in for the Tanmatsu build. Force-included through
 // port/vc_prefix.h so that its include guard is set before upstream's file
 // is reached.

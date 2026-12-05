@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // SDL.h stand-in for the Tanmatsu build of Vanilla Conquer.
 //
 // The build defines SDL_BUILD/SDL2_BUILD to take the engine's portable code

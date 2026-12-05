@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020 Electronic Arts Inc.
+// SPDX-FileCopyrightText: Vanilla Conquer contributors
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7
+//
 // Upstream generates this file from common/gitinfo.cpp.in at configure time.
 // The ESP-IDF build does not run that step, so it gets fixed values.
 #include "gitinfo.h"

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 1997-2024 Sam Lantinga <slouken@libsdl.org>
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: Zlib
+//
 // SDL_scancode.h stand-in for the Tanmatsu build of Vanilla Conquer.
 //
 // The engine's SDL2 key numbering (common/wwkeyboard.h) uses SDL scancodes,

@@ -12,7 +12,7 @@
     "64x64": "icon64.png"
   },
   "author": "Westwood Studios / Electronic Arts, Vanilla Conquer contributors - Tanmatsu port by Anne Jan Brouwer",
-  "license_type": "GPL-3.0-only WITH additional terms",
+  "license_type": "GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7",
   "license_file": "LICENSE",
   "application": [
     {

@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020 Electronic Arts Inc.
+// SPDX-FileCopyrightText: Vanilla Conquer contributors
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7
+//
 // Keyboard and mouse input for the Tanmatsu, in place of upstream's
 // common/wwkeyboard_sdl2.cpp.
 //

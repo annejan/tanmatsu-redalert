@@ -50,3 +50,6 @@ CONFIG_FATFS_MAX_LFN=255
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Only very small allocations from internal RAM: the movie player and the
+# engine make many small long-lived ones that would use it all up.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=2048

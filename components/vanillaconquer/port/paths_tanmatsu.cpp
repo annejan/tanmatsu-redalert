@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020 Electronic Arts Inc.
+// SPDX-FileCopyrightText: Vanilla Conquer contributors
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7
+//
 // PathsClass for the Tanmatsu: game data, settings and saves all live in one
 // folder on the SD card (VC_DATA_DIR, see vc_tanmatsu.h). Replaces upstream's
 // common/paths_posix.cpp, which needs HOME, XDG and /proc.

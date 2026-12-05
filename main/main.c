@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // Red Alert for Tanmatsu: brings up the badge, finds the game data on the SD
 // card and hands over to the engine (components/vanillaconquer).
 
@@ -14,6 +17,7 @@
 #include "pax_fonts.h"
 #include "pax_gfx.h"
 #include "pax_text.h"
+#include "sdlog.h"
 #include "vc_tanmatsu.h"
 
 static char const TAG[] = "main";
@@ -109,6 +113,13 @@ void app_main(void) {
         fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_DATA_DIR " on the SD card.");
         return;
     }
+
+    // The P4 has no serial console on the Tanmatsu: keep the log on the card.
+    mkdir(VC_DATA_DIR, 0777);
+    sdlog_start(VC_DATA_DIR "/log.txt", VC_DATA_DIR "/log.old.txt");
+    freopen(VC_DATA_DIR "/stderr.txt", "w", stderr);  // the engine's own messages
+    setvbuf(stderr, NULL, _IONBF, 0);
+    ESP_LOGI(TAG, "Red Alert for Tanmatsu starting");
 
     if (!file_exists(VC_DATA_DIR "/REDALERT.MIX")) {
         fatal_message("Game data not found.\n\n"

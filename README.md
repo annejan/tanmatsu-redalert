@@ -85,12 +85,27 @@ Use `DEVICE=konsool` for the Konsool.
 
 ## Licence
 
-GPL version 3 with the additional terms from Electronic Arts, the same as
-Vanilla Conquer. See [LICENSE](LICENSE).
+Red Alert for Tanmatsu is licensed like Vanilla Conquer: under the GNU
+General Public License, version 3 or later, with the additional terms that
+Electronic Arts set under section 7 of the GPL. [LICENSE](LICENSE) has the
+full text, as it comes with Vanilla Conquer. The additional terms are also in
+[LICENSES/LicenseRef-EA-GPL-Section-7.txt](LICENSES/LicenseRef-EA-GPL-Section-7.txt).
 
-`port/display.c` and `port/display.h` are from tanmatsu-lara and also
-available under the MIT licence. `shim/SDL_scancode.h` has values from SDL2
-(zlib licence).
+Some parts keep their own licence:
+
+| Part | Licence |
+|---|---|
+| Vanilla Conquer (`components/vanillaconquer/vc`) | GPL-3.0-or-later with the EA terms |
+| Tanmatsu port (`main/`, `components/vanillaconquer/port/`, `shim/`) | GPL-3.0-or-later; the backends that stand in for upstream files also have the EA terms |
+| `port/display.c`, `port/display.h` (from tanmatsu-lara) | MIT |
+| `port/sdlog.c`, `port/sdlog.h` (from tanmatsu-lara) | BSD-2-Clause |
+| `shim/SDL_scancode.h` (values from SDL2) | Zlib |
+| Build scaffolding from tanmatsu-template | CC0-1.0 |
+
+The project follows the [REUSE](https://reuse.software/) specification:
+every file has its copyright and licence in an SPDX header or in
+`REUSE.toml`, and the licence texts are in `LICENSES/`. Run `reuse lint` to
+check.
 
 Command & Conquer and Red Alert are trademarks of Electronic Arts. This
 project is not affiliated with or endorsed by Electronic Arts.

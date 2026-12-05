@@ -1,16 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // Starts the engine on its own task and gives it a way out.
 
 #include "vc_tanmatsu.h"
 
 #include <SDL.h>
 
+#include "sdlog.h"
+
 #include "bsp/device.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/task.h"
 
 #include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <unistd.h>
@@ -35,19 +42,38 @@ static void game_task(void* arg)
     vc_tanmatsu_quit();
 }
 
+static TaskHandle_t game_handle = nullptr;
+
+// Every two seconds: is the game task alive, and how much memory is left.
+static void heartbeat_task(void* arg)
+{
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        ESP_LOGI(TAG,
+                 "alive: internal %u free, PSRAM %u free (largest %u), game stack %u words left",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
+                 game_handle ? (unsigned)uxTaskGetStackHighWaterMark(game_handle) : 0u);
+    }
+}
+
 extern "C" void vc_tanmatsu_start(void)
 {
-    TaskHandle_t handle = nullptr;
+    TaskHandle_t& handle = game_handle;
     BaseType_t res = xTaskCreatePinnedToCoreWithCaps(
         game_task, "redalert", GAME_STACK_SIZE, nullptr, 5, &handle, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (res != pdPASS) {
         ESP_LOGE(TAG, "Could not start the game task");
     }
+    xTaskCreatePinnedToCore(heartbeat_task, "ra-heartbeat", 3072, nullptr, 2, nullptr, 1);
 }
 
 void vc_tanmatsu_quit(void)
 {
     ESP_LOGI(TAG, "Quitting to the launcher");
+    fflush(stderr);
+    sdlog_stop();
     bsp_device_restart_to_launcher();
     for (;;) {
         vTaskDelay(portMAX_DELAY);
@@ -90,4 +116,14 @@ extern "C" int nanosleep(const struct timespec* req, struct timespec* rem)
         rem->tv_nsec = 0;
     }
     return 0;
+}
+
+// Upstream turns on the Remastered Collection's "big shape buffer" here: every
+// sprite frame is kept uncompressed, in a 12 MB buffer plus 2 MB per theater.
+// That does not fit in the badge's PSRAM next to the game, so leave it off and
+// decompress frames when they are drawn, as the 1996 game did
+// (linked with -Wl,--wrap=_Z27Check_Use_Compressed_Shapesv).
+extern "C" void __wrap__Z27Check_Use_Compressed_Shapesv(void)
+{
+    ESP_LOGI(TAG, "Keeping sprites compressed (no big shape buffer)");
 }

@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020 Electronic Arts Inc.
+// SPDX-FileCopyrightText: Vanilla Conquer contributors
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7
+//
 // Video backend for the Tanmatsu, in place of upstream's common/video_sdl2.cpp.
 //
 // The engine draws 8-bit palettised surfaces. The visible one is turned into
@@ -183,6 +188,17 @@ void Set_Video_Cursor(void* image, int w, int h, int hotx, int hoty)
 void Set_DD_Palette(void* rpalette)
 {
     const uint8_t* rgb = (const uint8_t*)rpalette;
+
+    static unsigned calls = 0;
+    if (calls < 5 || calls % 100 == 0) {
+        unsigned sum = 0;
+        for (int i = 0; i < 768; i++) {
+            sum += rgb[i] & 0x3F;
+        }
+        ESP_LOGI(TAG, "Palette #%u, brightness sum %u", calls, sum);
+    }
+    calls++;
+
     for (int i = 0; i < 256; i++) {
         unsigned r = rgb[i * 3] & 0x3F;
         unsigned g = rgb[i * 3 + 1] & 0x3F;
@@ -212,6 +228,7 @@ public:
         if (flags & GBC_VISIBLE) {
             frontSurface = this;
         }
+        ESP_LOGI(TAG, "Surface %dx%d flags %d%s", w, h, (int)flags, (flags & GBC_VISIBLE) ? " (visible)" : "");
     }
 
     virtual ~VideoSurfaceTanmatsu()
@@ -361,8 +378,19 @@ void Video_Render_Frame()
 {
     if (frontSurface == nullptr || pictures[0] == nullptr || frontSurface->width != game_w
         || frontSurface->height != game_h) {
+        static bool warned = false;
+        if (!warned) {
+            ESP_LOGW(TAG, "Nothing to render yet (surface %p, mode %dx%d)", (void*)frontSurface, game_w, game_h);
+            warned = true;
+        }
         return;
     }
+
+    static unsigned frames = 0;
+    if (frames < 3 || frames % 600 == 0) {
+        ESP_LOGI(TAG, "Frame %u", frames);
+    }
+    frames++;
 
     // Two pictures: one is read by the PPA while the next one is drawn.
     uint16_t* picture = pictures[picture_index];

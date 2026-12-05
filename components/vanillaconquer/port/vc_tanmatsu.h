@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
 // Glue between the ESP-IDF app (main/) and the Vanilla Conquer engine.
 #pragma once
 

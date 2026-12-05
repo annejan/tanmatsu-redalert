@@ -1,0 +1,58 @@
+version = 1
+
+# Red Alert for Tanmatsu is licensed like Vanilla Conquer: GPL version 3 or
+# later, with the additional terms that Electronic Arts set under section 7
+# (LICENSES/LicenseRef-EA-GPL-Section-7.txt). The root LICENSE file is
+# upstream's License.txt: the GPL text with EA's terms, which must travel with
+# the program. Source files carry their own SPDX headers; this file covers the
+# rest.
+
+# The app, its build glue and its metadata.
+[[annotations]]
+path = [
+    "main/**",
+    "metadata/**",
+    "components/vanillaconquer/**",
+    "README.md",
+    "REUSE.toml",
+    ".gitmodules",
+    ".github/**",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The licence text from Vanilla Conquer, with EA's notice and terms.
+[[annotations]]
+path = ["LICENSE", "metadata/LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2007 Free Software Foundation, Inc.", "2020 Electronic Arts Inc."]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7"
+
+# Vanilla Conquer, a git submodule: https://github.com/TheAssemblyArmada/Vanilla-Conquer
+# Based on the source code that Electronic Arts released in 2020.
+[[annotations]]
+path = "components/vanillaconquer/vc/**"
+precedence = "closest"
+SPDX-FileCopyrightText = ["2020 Electronic Arts Inc.", "Vanilla Conquer contributors"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-EA-GPL-Section-7"
+
+# The build scaffolding comes from Nicolai Electronics' tanmatsu-template,
+# which is CC0-1.0.
+[[annotations]]
+path = [
+    "Makefile",
+    "CMakeLists.txt",
+    "env",
+    "esp_idf_project_configuration.json",
+    "dependencies.lock",
+    ".clang-format",
+    ".clangd",
+    ".gitignore",
+    ".vscode.template/**",
+    "partition_tables/**",
+    "sdkconfigs/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["2024 Nicolai Electronics", "2026 Anne Jan Brouwer"]
+SPDX-License-Identifier = "CC0-1.0"
