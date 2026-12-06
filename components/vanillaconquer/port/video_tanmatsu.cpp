@@ -10,6 +10,7 @@
 // engine relies on the backend for that, like SDL2's software cursor), and
 // display.c scales and rotates the result onto the panel on the other core.
 
+#include "crashlog.h"
 #include "display.h"
 #include "vc_tanmatsu.h"
 
@@ -385,6 +386,8 @@ void Video_Render_Frame()
         }
         return;
     }
+
+    crashlog_progress();
 
     static unsigned frames = 0;
     if (frames < 3 || frames % 600 == 0) {

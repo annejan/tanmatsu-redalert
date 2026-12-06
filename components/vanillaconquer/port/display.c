@@ -105,14 +105,26 @@ static void layout(void) {
     offset_x = (panel_width - blit_width) / 2;
     offset_y = (panel_height - blit_height) / 2;
 
-    // The letterbox changes with the size, so paint all buffers black again.
+    // The letterbox changes with the size, so paint it black again in all
+    // buffers. Only the letterbox: the picture area keeps what it shows (the
+    // loading screen) until the first picture comes.
     size_t    panel_bytes = panel_width * panel_height * sizeof(uint16_t);
     uint16_t* buffers[3]  = {panel_fb, panel_fb_back, scratch};
     for (int i = 0; i < 3; i++) {
-        if (buffers[i] != NULL) {
-            memset(buffers[i], 0, panel_bytes);
-            esp_cache_msync(buffers[i], panel_bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+        uint16_t* fb = buffers[i];
+        if (fb == NULL) {
+            continue;
         }
+        for (size_t y = 0; y < panel_height; y++) {
+            uint16_t* row = fb + y * panel_width;
+            if (y < offset_y || y >= offset_y + blit_height) {
+                memset(row, 0, panel_width * sizeof(uint16_t));
+            } else {
+                memset(row, 0, offset_x * sizeof(uint16_t));
+                memset(row + offset_x + blit_width, 0, (panel_width - offset_x - blit_width) * sizeof(uint16_t));
+            }
+        }
+        esp_cache_msync(fb, panel_bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
     }
 
     ESP_LOGI(TAG, "Picture %ux%u at %.4fx as %ux%u at %u,%u", (unsigned)pic_width, (unsigned)pic_height, scale,

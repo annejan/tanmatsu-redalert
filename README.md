@@ -36,7 +36,13 @@ The expansions also need files that are not on their CDs: the expansion
 installers make them. The game shows the Counterstrike missions only with
 `EXPAND.MIX`, and the Aftermath missions only with `EXPAND2.MIX`,
 `HIRES1.MIX` and `LORES1.MIX`. Copy them from an installed copy of the game
-to `/redalert`. This is untested on the badge.
+to `/redalert`.
+
+The Steam release ("Command & Conquer Red Alert") has everything in its
+install folder, and it does not have to run. Copy `REDALERT.MIX`,
+`EXPAND.MIX`, `EXPAND2.MIX`, `HIRES1.MIX` and `LORES1.MIX` to `/redalert`,
+and `MAIN1.MIX` to `MAIN4.MIX` as the `MAIN.MIX` of the Allied, Soviet,
+Counterstrike and Aftermath folders, in that order.
 
 The game keeps its settings (`REDALERT.INI`) and saved games in `/redalert`.
 
@@ -61,9 +67,11 @@ that, the badge did not start again until its battery was disconnected.
 ## Network play (untested)
 
 Network play uses the game's LAN mode, which runs over UDP broadcasts on
-port 1234. Choose Multiplayer, then Network. The badge then joins the
-strongest Wi-Fi network that is stored in the launcher's Wi-Fi settings. This
-can take a few seconds, and the screen does not update meanwhile.
+port 1234. Choose Multiplayer, then Network. The badge then switches its
+radio on and joins the strongest Wi-Fi network that is stored in the
+launcher's Wi-Fi settings. This takes about 8 seconds, and the screen does
+not update meanwhile. The radio stays off until then: it shares the SD card's
+controller, and with the radio on, SD card reads can stall.
 
 It is untested: the lobby opens, but a game between two players has not been
 tried yet. Known requirements:
@@ -121,12 +129,16 @@ Use `DEVICE=konsool` for the Konsool.
   - `main/usb_mouse.c` reads a USB mouse through `components/badge_hid`
     (from tanmatsu-lara).
   - `main/network.c` starts the radio (ESP-Hosted on the ESP32-C6) and
-    joins Wi-Fi when network play starts. `net_tanmatsu.c` adds the
+    joins Wi-Fi when network play starts, not before. `net_tanmatsu.c` adds the
     `getifaddrs()` that upstream's UDP code needs.
   - The log goes to `/sd/redalert/log.txt`, and the engine's own messages
     to `/sd/redalert/stderr.txt`, because the P4 has no serial console on
     the Tanmatsu. After a crash, `crashlog.c` writes the registers and the
-    code addresses on the stack to the log of the next run.
+    code addresses on the stack to the log of the next run. When the game
+    makes no progress for 30 s, it records where every task waits and
+    restarts.
+  - `dircache.c` answers the engine's many lookups of files that are not
+    there from cached directory listings, which saves seconds at start-up.
   - `vc_tanmatsu.cpp` starts the game on a task with a 256 KB stack in
     PSRAM. When the game exits, the badge returns to the launcher.
 - The engine has about 700 KB of static data. `linker.lf` puts it in PSRAM.

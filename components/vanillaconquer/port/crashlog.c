@@ -10,6 +10,10 @@
 #include <string.h>
 
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
+#include "esp_system.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include "esp_log.h"
 #include "esp_memory_utils.h"
 #include "esp_private/panic_internal.h"
@@ -91,5 +95,128 @@ void crashlog_report(void) {
     }
     if (len > 0) {
         ESP_LOGW(TAG, "Code addresses on the stack:%s", line);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Stall detector. When neither frames nor file reads make progress for
+// STALL_SECONDS, record where every task is waiting and restart. Nothing is
+// logged first: in the stalls seen so far the SD card hangs, and the log with
+// it.
+
+#define STALL_MAGIC      0x52415354  // "RAST"
+#define STALL_SECONDS    30
+#define STALL_TASKS      24
+#define STALL_CODE_WORDS 10
+
+typedef struct {
+    char     name[16];
+    uint8_t  state;  // eTaskState
+    uint8_t  core;
+    uint32_t mepc, ra;
+    uint32_t code[STALL_CODE_WORDS];  // code addresses found on the stack
+} stall_task_t;
+
+typedef struct {
+    uint32_t     magic;
+    uint32_t     progress;
+    int          count;
+    stall_task_t tasks[STALL_TASKS];
+} stall_record_t;
+
+static RTC_NOINIT_ATTR stall_record_t stall;
+static volatile uint32_t              progress_count = 0;
+static volatile bool                  watch_paused   = false;
+
+void crashlog_progress(void) {
+    progress_count++;
+}
+
+void crashlog_pause(bool paused) {
+    watch_paused = paused;
+    progress_count++;
+}
+
+static void snapshot_tasks(void) {
+    memset(&stall, 0, sizeof(stall));
+    stall.progress = progress_count;
+    UBaseType_t   total  = uxTaskGetNumberOfTasks();
+    TaskStatus_t* status = heap_caps_calloc(total + 4, sizeof(TaskStatus_t), MALLOC_CAP_INTERNAL);
+    if (status == NULL) {
+        return;
+    }
+    UBaseType_t n = uxTaskGetSystemState(status, total + 4, NULL);
+    for (UBaseType_t i = 0; i < n && stall.count < STALL_TASKS; i++) {
+        stall_task_t* t = &stall.tasks[stall.count++];
+        strlcpy(t->name, status[i].pcTaskName, sizeof(t->name));
+        t->state = (uint8_t)status[i].eCurrentState;
+        t->core  = (uint8_t)xTaskGetCoreID(status[i].xHandle);
+        if (status[i].eCurrentState == eRunning) {
+            continue;  // its saved context is stale
+        }
+        // The first word of a task's control block points at its saved
+        // context, an RvExcFrame.
+        const RvExcFrame* frame = *(const RvExcFrame* const*)status[i].xHandle;
+        if (!esp_ptr_byte_accessible(frame)) {
+            continue;
+        }
+        t->mepc               = frame->mepc;
+        t->ra                 = frame->ra;
+        const uint32_t* words = (const uint32_t*)(frame + 1);
+        int             found = 0;
+        for (int w = 0; w < 256 && found < STALL_CODE_WORDS; w++) {
+            if (!esp_ptr_byte_accessible(words + w)) {
+                break;
+            }
+            if (esp_ptr_executable((void*)words[w])) {
+                t->code[found++] = words[w];
+            }
+        }
+    }
+    free(status);
+    stall.magic = STALL_MAGIC;
+}
+
+static void watch_task(void* arg) {
+    (void)arg;
+    uint32_t last  = progress_count;
+    int      still = 0;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        uint32_t now = progress_count;
+        if (now != last || watch_paused) {
+            last  = now;
+            still = 0;
+            continue;
+        }
+        if (++still >= STALL_SECONDS) {
+            snapshot_tasks();
+            esp_restart();
+        }
+    }
+}
+
+void crashlog_watch(void) {
+    xTaskCreatePinnedToCore(watch_task, "ra-watch", 3072, NULL, configMAX_PRIORITIES - 2, NULL, 1);
+}
+
+void crashlog_report_stall(void) {
+    if (stall.magic != STALL_MAGIC) {
+        return;
+    }
+    stall.magic = 0;
+    static const char* states[] = {"running", "ready", "blocked", "suspended", "deleted", "invalid"};
+    ESP_LOGW(TAG, "The previous run stalled for %d s; where each task was:", STALL_SECONDS);
+    for (int i = 0; i < stall.count && i < STALL_TASKS; i++) {
+        const stall_task_t* t = &stall.tasks[i];
+        char                line[160];
+        int                 len = 0;
+        for (int w = 0; w < STALL_CODE_WORDS && t->code[w] != 0; w++) {
+            len += snprintf(line + len, sizeof(line) - len, " 0x%08lx", (unsigned long)t->code[w]);
+        }
+        line[len] = '\0';
+        ESP_LOGW(TAG, "  %-16.16s %-9s core %d MEPC 0x%08lx RA 0x%08lx stack:%s", t->name,
+                 states[t->state < 6 ? t->state : 5], t->core == 0 || t->core == 1 ? t->core : -1,
+                 (unsigned long)t->mepc, (unsigned long)t->ra, line);
     }
 }

@@ -8,12 +8,27 @@
 //   riscv32-esp-elf-addr2line -pfiaC -e build/tanmatsu/application.elf <addr>...
 #pragma once
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /// Log the report of the previous crash, if there is one, and forget it.
 void crashlog_report(void);
+
+/// Log the report of a stall in the previous run, if there is one.
+void crashlog_report_stall(void);
+
+/// Start the stall detector: when crashlog_progress() is not called for 30 s,
+/// it records where every task waits and restarts the badge.
+void crashlog_watch(void);
+
+/// Call on progress: a frame drawn, a file read.
+void crashlog_progress(void);
+
+/// Pause the stall detector while the game waits on purpose (joining Wi-Fi).
+void crashlog_pause(bool paused);
 
 #ifdef __cplusplus
 }

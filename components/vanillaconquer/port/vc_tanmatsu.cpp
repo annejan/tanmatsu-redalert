@@ -66,8 +66,10 @@ static void heartbeat_task(void* arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(2000));
         ESP_LOGI(TAG,
-                 "alive: internal %u free, PSRAM %u free (largest %u), game stack %u words left",
+                 "alive: internal %u free (largest %u, DMA %u), PSRAM %u free (largest %u), game stack %u words left",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
                  game_handle ? (unsigned)uxTaskGetStackHighWaterMark(game_handle) : 0u);
@@ -79,6 +81,8 @@ extern "C" void vc_tanmatsu_start(void)
 {
     heap_caps_register_failed_alloc_callback(alloc_failed);
     crashlog_report();
+    crashlog_report_stall();
+    crashlog_watch();
     esp_reset_reason_t reason = esp_reset_reason();
     if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT) {
         ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)reason);

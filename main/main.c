@@ -24,11 +24,10 @@
 
 static char const TAG[] = "main";
 
-// Shows a message on the panel until a key is pressed, then returns to the
-// launcher. Only used before the engine owns the display.
-static void fatal_message(const char* message) {
-    ESP_LOGE(TAG, "%s", message);
-
+// Draws a screen with a title, a message and a footer. Only used before the
+// engine owns the display. The engine does not clear the panel, so the
+// screen stays up until the game draws its first picture.
+static void show_screen(const char* message, const char* footer) {
     size_t                     h_res = 0, v_res = 0;
     bsp_display_color_format_t format = 0;
     bsp_display_endianness_t   endian = 0;
@@ -50,13 +49,20 @@ static void fatal_message(const char* message) {
                 break;
         }
         pax_background(&fb, 0xFF000000);
-        pax_draw_text(&fb, 0xFFFF4040, pax_font_sky_mono, 24, 16, 16, "Red Alert");
-        pax_draw_text(&fb, 0xFFFFFFFF, pax_font_sky_mono, 16, 16, 56, message);
-        pax_draw_text(&fb, 0xFFA0A0A0, pax_font_sky_mono, 16, 16, pax_buf_get_height(&fb) - 32,
-                      "Press any key to return to the launcher");
+        pax_draw_text(&fb, 0xFFFF4040, pax_font_sky_mono, 24, 48, 40, "Red Alert");
+        pax_draw_text(&fb, 0xFFFFFFFF, pax_font_sky_mono, 16, 48, 80, message);
+        pax_draw_text(&fb, 0xFFA0A0A0, pax_font_sky_mono, 16, 48, pax_buf_get_height(&fb) - 56, footer);
         bsp_display_blit(0, 0, h_res, v_res, pax_buf_get_pixels(&fb));
         bsp_display_wait(UINT32_MAX);
+        pax_buf_destroy(&fb);
     }
+}
+
+// Shows a message on the panel until a key is pressed, then returns to the
+// launcher.
+static void fatal_message(const char* message) {
+    ESP_LOGE(TAG, "%s", message);
+    show_screen(message, "Press any key to return to the launcher");
 
     QueueHandle_t queue = NULL;
     if (bsp_input_get_queue(&queue) == ESP_OK) {
@@ -111,8 +117,8 @@ void app_main(void) {
         return;
     }
 
-    // Before the SD card: see network.h.
-    bool radio = network_start_radio();
+    // The radio stays off until network play: see network.h.
+    network_radio_off();
 
     if (mount_sd_card() != ESP_OK) {
         fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_DATA_DIR " on the SD card.");
@@ -140,11 +146,9 @@ void app_main(void) {
         return;
     }
 
+    show_screen("Loading...\n\nThis takes about half a minute.",
+                "Leave the game with Exit in the main menu");
     vc_tanmatsu_start();
     usb_mouse_start();
-    if (radio) {
-        network_enable();
-    } else {
-        ESP_LOGW(TAG, "No radio: network play is not available");
-    }
+    network_enable();
 }

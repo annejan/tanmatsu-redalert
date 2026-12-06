@@ -3,7 +3,8 @@
 //
 // Wi-Fi for network play, the way ssh-konsool does it: power the ESP32-C6
 // radio, start ESP-Hosted and join whatever network the launcher has stored.
-// Joining waits until the player starts network play.
+// All of that waits until the player starts network play: with the radio on,
+// SD card reads stall now and then (see network.h).
 // The game's network mode (IPX emulated over UDP broadcast, see
 // common/wspudp.cpp) finds the interface through getifaddrs().
 
@@ -25,6 +26,7 @@
 #include "wifi_connection.h"
 #include "wifi_remote.h"
 #include "wifi_settings.h"
+#include "crashlog.h"
 #include "vc_tanmatsu.h"
 
 static char const TAG[] = "network";
@@ -33,7 +35,16 @@ static bool radio_ready = false;
 
 static void on_disconnected(void* arg, esp_event_base_t base, int32_t id, void* data);
 
-bool network_start_radio(void) {
+void network_radio_off(void) {
+    bsp_radio_state_t state = BSP_POWER_RADIO_STATE_OFF;
+    bsp_power_get_radio_state(&state);
+    if (state != BSP_POWER_RADIO_STATE_OFF) {
+        bsp_power_set_radio_state(BSP_POWER_RADIO_STATE_OFF);
+    }
+}
+
+static bool start_radio(void) {
+    ESP_LOGW(TAG, "Starting the radio");
     bsp_radio_state_t previous = BSP_POWER_RADIO_STATE_OFF;
     bsp_power_get_radio_state(&previous);
     if (previous != BSP_POWER_RADIO_STATE_OFF) {
@@ -164,7 +175,7 @@ static volatile bool     join_result = false;
 
 static void join_task(void* arg) {
     (void)arg;
-    join_result = join_stored_network();
+    join_result = (radio_ready || start_radio()) && join_stored_network();
     xSemaphoreGive(join_done);
     vTaskDelete(NULL);
 }
@@ -180,15 +191,15 @@ static bool network_join(void) {
     ESP_LOGW(TAG, "Network play: joining Wi-Fi; internal %u free (largest %u)",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    if (xTaskCreatePinnedToCore(join_task, "wifi-join", 6144, NULL, 5, NULL, 1) != pdPASS) {
+    if (xTaskCreatePinnedToCore(join_task, "wifi-join", 8192, NULL, 5, NULL, 1) != pdPASS) {
         return false;
     }
+    crashlog_pause(true);  // the game waits for this on purpose
     xSemaphoreTake(join_done, portMAX_DELAY);
+    crashlog_pause(false);
     return join_result;
 }
 
 void network_enable(void) {
-    if (radio_ready) {
-        vc_set_network_hook(network_join);
-    }
+    vc_set_network_hook(network_join);
 }
