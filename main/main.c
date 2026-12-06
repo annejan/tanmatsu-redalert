@@ -125,8 +125,9 @@ void app_main(void) {
         return;
     }
 
-    // The P4 has no serial console on the Tanmatsu: keep the log on the card.
     mkdir(VC_DATA_DIR, 0777);
+#ifndef VC_RELEASE
+    // The P4 has no serial console on the Tanmatsu: keep the log on the card.
     sdlog_start(VC_DATA_DIR "/log.txt", VC_DATA_DIR "/log.old.txt");
     // The engine's own messages. With picolibc, stderr is a plain global
     // pointer that shares one static stream with stdout, and freopen() on
@@ -136,6 +137,7 @@ void app_main(void) {
         setvbuf(engine_log, NULL, _IONBF, 0);
         stderr = engine_log;
     }
+#endif
     ESP_LOGI(TAG, "Red Alert for Tanmatsu starting");
 
     if (!file_exists(VC_DATA_DIR "/REDALERT.MIX")) {
@@ -146,7 +148,7 @@ void app_main(void) {
         return;
     }
 
-    show_screen("Loading...\n\nThis takes about half a minute.",
+    show_screen("Loading...",
                 "Leave the game with Exit in the main menu");
     vc_tanmatsu_start();
     usb_mouse_start();

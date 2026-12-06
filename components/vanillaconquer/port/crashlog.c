@@ -4,6 +4,8 @@
 // See crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
 // as the ESP-IDF documentation describes): record, then hand over.
 
+#ifndef VC_RELEASE  // see crashlog.h
+
 #include "crashlog.h"
 
 #include <stdint.h>
@@ -220,3 +222,5 @@ void crashlog_report_stall(void) {
                  (unsigned long)t->mepc, (unsigned long)t->ra, line);
     }
 }
+
+#endif // VC_RELEASE

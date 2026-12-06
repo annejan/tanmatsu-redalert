@@ -8,6 +8,7 @@
 #include <SDL.h>
 
 #include "crashlog.h"
+#include "profiler.h"
 #include "sdlog.h"
 
 #include "bsp/device.h"
@@ -60,6 +61,7 @@ static void alloc_failed(size_t size, uint32_t caps, const char* function)
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
+#ifndef VC_RELEASE
 // Every two seconds: is the game task alive, and how much memory is left.
 static void heartbeat_task(void* arg)
 {
@@ -76,6 +78,7 @@ static void heartbeat_task(void* arg)
         sdlog_sync();
     }
 }
+#endif
 
 extern "C" void vc_tanmatsu_start(void)
 {
@@ -94,7 +97,12 @@ extern "C" void vc_tanmatsu_start(void)
     if (res != pdPASS) {
         ESP_LOGE(TAG, "Could not start the game task");
     }
+#ifndef VC_RELEASE
     xTaskCreatePinnedToCore(heartbeat_task, "ra-heartbeat", 3072, nullptr, 2, nullptr, 1);
+#endif
+#ifdef VC_PROFILE_STARTUP
+    profiler_start(handle, 0);  // until the main menu: see trace.cpp
+#endif
 }
 
 void vc_tanmatsu_quit(void)

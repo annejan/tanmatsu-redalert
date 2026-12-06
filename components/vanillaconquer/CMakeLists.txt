@@ -78,6 +78,9 @@ list(APPEND srcs
     port/net_tanmatsu.c
     port/crashlog.c
     port/dircache.c
+    port/filepool.c
+    port/sha_fast.cpp
+    port/profiler.c
     port/sdlog.c
     port/trace.cpp
 )
@@ -86,7 +89,7 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS shim ${VC} ${VC}/common ${VC}/redalert
-    PRIV_REQUIRES badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
+    PRIV_REQUIRES mbedtls badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
     LDFRAGMENTS linker.lf
 )
 
@@ -104,6 +107,13 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     NETWORKING
     WINSOCK_IPX
 )
+
+# Sample the start-up and write /sd/redalert/profile.bin at the main menu
+# (port/profiler.c): idf.py -DVC_PROFILE_STARTUP=1, or make build with
+# VC_PROFILE_STARTUP=1 in the environment.
+if(VC_PROFILE_STARTUP OR DEFINED ENV{VC_PROFILE_STARTUP})
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE VC_PROFILE_STARTUP)
+endif()
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
     -include ${CMAKE_CURRENT_LIST_DIR}/port/vc_prefix.h
@@ -123,13 +133,18 @@ set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANG
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
 # Keep a crash report for the next run (port/crashlog.c)
-target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
-# File access tracing (port/trace.cpp)
-target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=fopen" "-Wl,--wrap=fread")
+if(NOT VC_RELEASE)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+endif()
+# Faster file access and its statistics (port/trace.cpp, port/filepool.c,
+# port/dircache.c), and the MIX file check on the SHA accelerator
+# (port/sha_fast.cpp)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=fopen" "-Wl,--wrap=fread" "-Wl,--wrap=fseek" "-Wl,--wrap=fclose" "-Wl,--wrap=remove" "-Wl,--wrap=rename" "-Wl,--wrap=unlink" "-Wl,--wrap=_Z12Resolve_FilePc" "-Wl,--wrap=_ZN9SHAEngine4HashEPKvl")
 # Join Wi-Fi when network play starts (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z12Init_Networkv")
 
 # Log the engine's big steps (port/trace.cpp)
+if(NOT VC_RELEASE)
 foreach(sym
         _Z9Init_GameiPPc
         _Z11Select_Gameb
@@ -142,6 +157,7 @@ foreach(sym
         _ZN12WWMessageBox7ProcessEPKcS1_S1_S1_b)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${sym}")
 endforeach()
+endif()
 
 # common/pk.cpp converts a BigInt to unsigned int*, but its digits are
 # uint32_t, which is unsigned long on this toolchain. Same size, so let it pass.

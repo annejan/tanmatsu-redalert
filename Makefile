@@ -9,11 +9,18 @@ APP_REVISION ?= 1
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters
+# RELEASE=1: no log, crash report or other debugging aids (sdkconfigs/release
+# and VC_RELEASE in the code), in a build folder of its own.
+RELEASE ?= 0
+ifeq ($(RELEASE), 1)
+VARIANT := -release
+VARIANT_SDKCONFIG := ;sdkconfigs/release
+endif
 IDF_VERSION ?= v6.0.2
-BUILD ?= build/$(DEVICE)
+BUILD ?= build/$(DEVICE)$(VARIANT)
 FAT ?= 0
-SDKCONFIG_DEFAULTS ?= sdkconfigs/general;sdkconfigs/$(DEVICE)
-SDKCONFIG ?= sdkconfig_$(DEVICE)
+SDKCONFIG_DEFAULTS ?= sdkconfigs/general;sdkconfigs/$(DEVICE)$(VARIANT_SDKCONFIG)
+SDKCONFIG ?= sdkconfig_$(DEVICE)$(VARIANT)
 
 # SDK
 IDF_PATH ?= $(shell if [ -f .IDF_PATH ]; then cat .IDF_PATH; elif [ -d "`pwd`/esp-idf" ]; then echo "`pwd`/esp-idf"; else echo '$(HOME)/.espressif/$(IDF_VERSION)/esp-idf'; fi)
@@ -40,7 +47,7 @@ else
 $(error "Red Alert only runs on the ESP32-P4 badges: DEVICE=tanmatsu or DEVICE=konsool")
 endif
 
-IDF_PARAMS := -B $(BUILD) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET) -DFAT=$(FAT)
+IDF_PARAMS := -B $(BUILD) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET) -DFAT=$(FAT) -DVC_RELEASE=$(RELEASE)
 
 #####
 

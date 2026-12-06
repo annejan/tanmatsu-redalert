@@ -75,6 +75,23 @@ static dir_listing_t* load_listing(const char* path) {
     return d;
 }
 
+static SemaphoreHandle_t get_lock(void) {
+    if (lock == NULL) {
+        lock = xSemaphoreCreateMutex();
+    }
+    return lock;
+}
+
+// The listing of `dir_path`, read now if it is not cached. Call with the lock.
+static dir_listing_t* find_listing(const char* dir_path) {
+    for (int i = 0; i < dir_count; i++) {
+        if (strcasecmp(dirs[i].path, dir_path) == 0) {
+            return &dirs[i];
+        }
+    }
+    return load_listing(dir_path);
+}
+
 bool dircache_missing(const char* path) {
     if (path == NULL || path[0] != '/') {
         return false;
@@ -100,21 +117,9 @@ bool dircache_missing(const char* path) {
     *slash           = '\0';
     const char* name = slash + 1;
 
-    if (lock == NULL) {
-        lock = xSemaphoreCreateMutex();
-    }
-    xSemaphoreTake(lock, portMAX_DELAY);
-    dir_listing_t* d = NULL;
-    for (int i = 0; i < dir_count; i++) {
-        if (strcasecmp(dirs[i].path, dir_path) == 0) {
-            d = &dirs[i];
-            break;
-        }
-    }
-    if (d == NULL) {
-        d = load_listing(dir_path);
-    }
-    bool missing = false;
+    xSemaphoreTake(get_lock(), portMAX_DELAY);
+    dir_listing_t* d       = find_listing(dir_path);
+    bool           missing = false;
     if (d != NULL) {
         missing = true;
         for (int i = 0; d->exists && i < d->count; i++) {
@@ -128,11 +133,55 @@ bool dircache_missing(const char* path) {
     return missing;
 }
 
-void dircache_forget(void) {
-    if (lock == NULL) {
-        lock = xSemaphoreCreateMutex();
+bool dircache_resolve(char* path) {
+    if (path == NULL || path[0] != '/' || strpbrk(path, "*?[") != NULL) {
+        return false;
     }
-    xSemaphoreTake(lock, portMAX_DELAY);
+    // Paths the engine builds can have a double slash: one is enough.
+    char* out = path;
+    for (const char* in = path; *in != '\0'; in++) {
+        if (!(*in == '/' && out > path && out[-1] == '/')) {
+            *out++ = *in;
+        }
+    }
+    *out = '\0';
+    xSemaphoreTake(get_lock(), portMAX_DELAY);
+    bool  ok   = true;
+    // Each name after the first: the first is the mount point (/sd), whose
+    // parent cannot be listed.
+    char* name = strchr(path + 1, '/');
+    while (ok && name != NULL) {
+        *name++ = '\0';  // path is now the parent directory
+        char* next = strchr(name, '/');
+        if (next != NULL) {
+            *next = '\0';
+        }
+        dir_listing_t* d = find_listing(path);
+        if (d == NULL) {
+            ok = false;  // the cache is full: let the caller do it
+        } else {
+            size_t len = strlen(name);
+            for (int i = 0; d->exists && i < d->count; i++) {
+                if (strcasecmp(d->names[i], name) == 0 && strlen(d->names[i]) == len) {
+                    memcpy(name, d->names[i], len);
+                    break;
+                }
+            }
+        }
+        name[-1] = '/';
+        if (next != NULL) {
+            *next = '/';
+            name  = next;
+        } else {
+            name = NULL;
+        }
+    }
+    xSemaphoreGive(lock);
+    return ok;
+}
+
+void dircache_forget(void) {
+    xSemaphoreTake(get_lock(), portMAX_DELAY);
     for (int i = 0; i < dir_count; i++) {
         free_listing(&dirs[i]);
     }

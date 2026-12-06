@@ -27,8 +27,9 @@ jobs:
         shell: bash
         run: |
           git config --global --add safe.directory '*'
-          make build DEVICE=${{ matrix.device }} IDF_PATH="$IDF_PATH" IDF_SOURCE="$IDF_PATH/export.sh"
-          cp build/${{ matrix.device }}/application.bin redalert-${{ matrix.device }}.bin
+          # The release build: no log, crash report or other debugging aids.
+          make build DEVICE=${{ matrix.device }} RELEASE=1 IDF_PATH="$IDF_PATH" IDF_SOURCE="$IDF_PATH/export.sh"
+          cp build/${{ matrix.device }}-release/application.bin redalert-${{ matrix.device }}.bin
       - uses: actions/upload-artifact@v4
         with:
           name: redalert-${{ matrix.device }}

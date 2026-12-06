@@ -14,6 +14,14 @@
 extern "C" {
 #endif
 
+#ifdef VC_RELEASE
+// A release build has none of this.
+static inline void crashlog_report(void) {}
+static inline void crashlog_report_stall(void) {}
+static inline void crashlog_watch(void) {}
+static inline void crashlog_progress(void) {}
+static inline void crashlog_pause(bool paused) { (void)paused; }
+#else
 /// Log the report of the previous crash, if there is one, and forget it.
 void crashlog_report(void);
 
@@ -29,6 +37,7 @@ void crashlog_progress(void);
 
 /// Pause the stall detector while the game waits on purpose (joining Wi-Fi).
 void crashlog_pause(bool paused);
+#endif
 
 #ifdef __cplusplus
 }

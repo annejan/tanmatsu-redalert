@@ -17,6 +17,12 @@ extern "C" {
 /// may exist, or the cache cannot tell.
 bool dircache_missing(const char* path);
 
+/// Changes each name in `path` (an absolute path, no wildcards) to how it is
+/// spelled on the card, like the engine's Resolve_File, but from the cached
+/// listings. Names that are not there stay as they are. Returns false when
+/// the cache cannot do it; `path` is then unchanged.
+bool dircache_resolve(char* path);
+
 /// Forget all listings: call when a file may be created.
 void dircache_forget(void);
 

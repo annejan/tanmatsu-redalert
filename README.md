@@ -88,7 +88,9 @@ Please report what you find in an issue.
 
 Every push builds the app for the Tanmatsu and the Konsool on GitHub
 Actions. A tag such as `v0.1.0` makes a GitHub release with
-`redalert-tanmatsu.bin` and `redalert-konsool.bin`.
+`redalert-tanmatsu.bin` and `redalert-konsool.bin`. These are release
+builds: they keep no log and no crash report. To report a problem, build
+the debug version yourself (see below): it writes them to `/sd/redalert`.
 
 ## Building
 
@@ -105,6 +107,11 @@ make run DEVICE=tanmatsu            # start it
 ```
 
 Use `DEVICE=konsool` for the Konsool.
+
+This is the debug build. It writes a log to `/sd/redalert/log.txt`, and
+after a crash or a hang it writes a report to the log of the next run. Add
+`RELEASE=1` to `make build` and `make install` for the release build, which
+leaves all that out (in `build/<device>-release`).
 
 ## How it works
 
@@ -137,8 +144,25 @@ Use `DEVICE=konsool` for the Konsool.
     code addresses on the stack to the log of the next run. When the game
     makes no progress for 30 s, it records where every task waits and
     restarts.
-  - `dircache.c` answers the engine's many lookups of files that are not
-    there from cached directory listings, which saves seconds at start-up.
+  - Start-up takes about 7 seconds to the intro. Most of the time went to
+    the SD card, and these make it faster:
+    - `dircache.c` answers the engine's many lookups of files that are not
+      there, and its lookups of how a name is spelled on the card
+      (`Resolve_File`), from cached directory listings.
+    - `filepool.c` keeps closed read-only files open for the next open of
+      the same file. The engine opens its MIX archives again for each file
+      it reads from them, and FatFS reads the whole cluster chain of a big
+      file at every open.
+    - `trace.cpp` reads big blocks through a buffer that the SD controller
+      can fill with DMA, not four sectors at a time.
+    - `sha_fast.cpp` gives the SHA-1 check of each MIX file to the P4's SHA
+      accelerator.
+    - `sdlog.c` writes the log from a task of its own. A log line written
+      while the card is busy would otherwise wait for the card.
+  - `profiler.c` samples where the game task is during start-up. Build with
+    `VC_PROFILE_STARTUP=1` in the environment; at the main menu it writes
+    `/sd/redalert/profile.bin`, and `tools/profile_report.py` makes a
+    report of it.
   - `vc_tanmatsu.cpp` starts the game on a task with a 256 KB stack in
     PSRAM. When the game exits, the badge returns to the launcher.
 - The engine has about 700 KB of static data. `linker.lf` puts it in PSRAM.
