@@ -32,6 +32,12 @@ Copy these files to the SD card:
 
 With one CD only, you can play that side's campaign and skirmish.
 
+The expansions also need files that are not on their CDs: the expansion
+installers make them. The game shows the Counterstrike missions only with
+`EXPAND.MIX`, and the Aftermath missions only with `EXPAND2.MIX`,
+`HIRES1.MIX` and `LORES1.MIX`. Copy them from an installed copy of the game
+to `/redalert`. This is untested on the badge.
+
 The game keeps its settings (`REDALERT.INI`) and saved games in `/redalert`.
 
 ## Controls
@@ -47,7 +53,10 @@ or use the badge's own keys:
 | Middle space bar | Space |
 | Volume keys | Speaker volume |
 | Other keys | The game's own keyboard commands |
-| Power button | Return to the launcher |
+
+To stop playing, choose Exit in the game's main menu: the badge then returns
+to the launcher. Do not use the power button while the game runs. Once, after
+that, the badge did not start again until its battery was disconnected.
 
 ## Network play (untested)
 

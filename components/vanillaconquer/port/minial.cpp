@@ -12,6 +12,12 @@
 // them: alBufferData copies the data, a source that plays past its last
 // queued buffer goes to AL_STOPPED with all buffers processed, and
 // alSourceStop marks all queued buffers processed.
+//
+// One deliberate difference: a source that runs out of buffers plays silence
+// for STARVE_FRAMES before it stops, if it is a stream (more than one buffer). Upstream streams speech and music
+// through two buffers per source, and takes AL_STOPPED as the end of the
+// sound. On the badge the game loop can stall longer than one buffer (an SD
+// card read), and in OpenAL proper that cuts off the rest of the sentence.
 
 #include "al.h"
 #include "alc.h"
@@ -32,6 +38,7 @@ enum
     MAX_BUFFERS = 64,
     MAX_SOURCES = 16,
     MAX_QUEUE = 8,
+    STARVE_FRAMES = AUDIO_SAMPLE_RATE / 2, // 0.5 s
 };
 
 struct Buffer
@@ -55,6 +62,8 @@ struct Source
     int queued;         // buffers in the queue, processed ones included
     int processed;      // buffers at the front of the queue that have played
     uint32_t position;  // in the current buffer, 16.16 frames
+    int starved;        // frames of silence since the queue ran out
+    int fed;            // buffers queued since the last play: 2 or more is a stream
 };
 
 static Buffer buffers[MAX_BUFFERS];
@@ -138,6 +147,7 @@ void Mix_Source(Source* src, int32_t* acc, int frames)
             src->position = 0;
             continue;
         }
+        src->starved = 0;
 
         uint32_t step = ((uint32_t)b->freq << 16) / AUDIO_SAMPLE_RATE;
         uint32_t end = (uint32_t)b->frames << 16;
@@ -173,8 +183,13 @@ void Mix_Source(Source* src, int32_t* acc, int frames)
     }
 
     if (src->processed >= src->queued) {
-        src->state = AL_STOPPED;
+        // Out of buffers: wait a little for the game to queue more.
         src->position = 0;
+        src->starved += frames - out;
+        if (src->fed < 2 || src->starved >= STARVE_FRAMES) {
+            src->state = AL_STOPPED;
+            src->starved = 0;
+        }
     }
 }
 
@@ -452,6 +467,8 @@ void alSourcePlay(ALuint id)
     // From the start of the queue, as in OpenAL.
     s->processed = 0;
     s->position = 0;
+    s->starved = 0;
+    s->fed = s->queued;
     s->state = s->queued > 0 ? AL_PLAYING : AL_STOPPED;
 }
 
@@ -475,6 +492,7 @@ void alSourceStop(ALuint id)
     s->state = AL_STOPPED;
     s->processed = s->queued;
     s->position = 0;
+    s->starved = 0;
 }
 
 void alSourceQueueBuffers(ALuint id, ALsizei n, const ALuint* ids)
@@ -491,6 +509,7 @@ void alSourceQueueBuffers(ALuint id, ALsizei n, const ALuint* ids)
             return;
         }
         s->queue[s->queued++] = ids[i];
+        s->fed++;
     }
 }
 
