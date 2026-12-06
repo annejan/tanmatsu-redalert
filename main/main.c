@@ -122,8 +122,14 @@ void app_main(void) {
     // The P4 has no serial console on the Tanmatsu: keep the log on the card.
     mkdir(VC_DATA_DIR, 0777);
     sdlog_start(VC_DATA_DIR "/log.txt", VC_DATA_DIR "/log.old.txt");
-    freopen(VC_DATA_DIR "/stderr.txt", "w", stderr);  // the engine's own messages
-    setvbuf(stderr, NULL, _IONBF, 0);
+    // The engine's own messages. With picolibc, stderr is a plain global
+    // pointer that shares one static stream with stdout, and freopen() on
+    // that does not take: point it at a new stream instead.
+    FILE* engine_log = fopen(VC_DATA_DIR "/stderr.txt", "w");
+    if (engine_log != NULL) {
+        setvbuf(engine_log, NULL, _IONBF, 0);
+        stderr = engine_log;
+    }
     ESP_LOGI(TAG, "Red Alert for Tanmatsu starting");
 
     if (!file_exists(VC_DATA_DIR "/REDALERT.MIX")) {

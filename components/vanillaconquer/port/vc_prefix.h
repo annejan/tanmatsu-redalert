@@ -38,4 +38,30 @@ static inline int vc_setsockopt(int s, int level, int optname, const void* optva
     return res;
 }
 #define setsockopt vc_setsockopt
+
+// Network play diagnostics: log the first packets in each direction and the
+// first failures (common/wspudp.cpp clears socket errors silently).
+#include "esp_log.h"
+static inline ssize_t vc_sendto(int s, const void* data, size_t size, int flags, const struct sockaddr* to, socklen_t tolen)
+{
+    static unsigned sent = 0, failed = 0;
+    ssize_t res = lwip_sendto(s, data, size, flags, to, tolen);
+    const struct sockaddr_in* in = (const struct sockaddr_in*)to;
+    if (res < 0 ? failed++ < 5 : sent++ < 5) {
+        ESP_LOGW("udp", "sendto %s:%u, %u bytes: %d (errno %d)", inet_ntoa(in->sin_addr), (unsigned)ntohs(in->sin_port),
+                 (unsigned)size, (int)res, res < 0 ? errno : 0);
+    }
+    return res;
+}
+static inline ssize_t vc_recvfrom(int s, void* mem, size_t len, int flags, struct sockaddr* from, socklen_t* fromlen)
+{
+    static unsigned received = 0;
+    ssize_t res = lwip_recvfrom(s, mem, len, flags, from, fromlen);
+    if (res > 0 && received++ < 5) {
+        ESP_LOGW("udp", "recvfrom %s, %d bytes", inet_ntoa(((struct sockaddr_in*)from)->sin_addr), (int)res);
+    }
+    return res;
+}
+#define sendto vc_sendto
+#define recvfrom vc_recvfrom
 #endif

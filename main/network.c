@@ -61,31 +61,34 @@ static int find_best_stored_network(void) {
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_start();
 
-    int best = -1;
-    if (esp_wifi_scan_start(NULL, true) == ESP_OK) {
-        uint16_t count = 32;
-        wifi_ap_record_t* records = calloc(count, sizeof(wifi_ap_record_t));
-        if (records != NULL && esp_wifi_scan_get_ap_records(&count, records) == ESP_OK) {
-            int best_rssi = -1000;
-            for (int index = 0; index < WIFI_SETTINGS_MAX; index++) {
-                wifi_settings_t settings;
-                if (wifi_settings_get((uint8_t)index, &settings) != ESP_OK) {
-                    continue;
-                }
-                for (int r = 0; r < count; r++) {
-                    if (strncmp((const char*)records[r].ssid, settings.ssid, sizeof(settings.ssid)) == 0 &&
-                        records[r].rssi > best_rssi) {
-                        best      = index;
-                        best_rssi = records[r].rssi;
-                    }
-                }
-            }
-            ESP_LOGW(TAG, "Scan found %u networks; best stored one is slot %d (%d dBm)", count, best, best_rssi);
+    int               best    = -1;
+    int               best_rssi = -1000;
+    uint16_t          count   = 0;
+    wifi_ap_record_t* records = calloc(32, sizeof(wifi_ap_record_t));
+    // The first scan right after the network stack starts can come back
+    // empty: scan once more then. (esp_wifi_scan_get_ap_num() always says 0
+    // over ESP-Hosted, so count the records.)
+    for (int scan = 0; records != NULL && scan < 2 && count == 0; scan++) {
+        count = 32;
+        if (esp_wifi_scan_start(NULL, true) != ESP_OK || esp_wifi_scan_get_ap_records(&count, records) != ESP_OK) {
+            count = 0;
         }
-        free(records);
-    } else {
-        ESP_LOGW(TAG, "Scan failed");
     }
+    for (int index = 0; index < WIFI_SETTINGS_MAX && count > 0; index++) {
+        wifi_settings_t settings;
+        if (wifi_settings_get((uint8_t)index, &settings) != ESP_OK) {
+            continue;
+        }
+        for (int r = 0; r < count; r++) {
+            if (strncmp((const char*)records[r].ssid, settings.ssid, sizeof(settings.ssid)) == 0 &&
+                records[r].rssi > best_rssi) {
+                best      = index;
+                best_rssi = records[r].rssi;
+            }
+        }
+    }
+    free(records);
+    ESP_LOGW(TAG, "Scan found %u networks; best stored one is slot %d (%d dBm)", count, best, best_rssi);
 
     // Stop now and let the events of that arrive before connecting.
     esp_wifi_stop();
