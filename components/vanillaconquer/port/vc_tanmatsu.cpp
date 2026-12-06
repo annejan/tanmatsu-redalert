@@ -7,6 +7,7 @@
 
 #include <SDL.h>
 
+#include "crashlog.h"
 #include "sdlog.h"
 
 #include "bsp/device.h"
@@ -77,6 +78,7 @@ static void heartbeat_task(void* arg)
 extern "C" void vc_tanmatsu_start(void)
 {
     heap_caps_register_failed_alloc_callback(alloc_failed);
+    crashlog_report();
     esp_reset_reason_t reason = esp_reset_reason();
     if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT) {
         ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)reason);

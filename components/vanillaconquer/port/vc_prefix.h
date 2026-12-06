@@ -25,4 +25,17 @@
 #include "sockets.h"
 #undef LIST_H
 #undef QUEUE_H
+
+// common/wsproto.cpp sets SO_RCVBUF and SO_SNDBUF and asserts that it worked.
+// lwIP has no SO_SNDBUF, and SO_RCVBUF only when configured. The sizes are a
+// hint, so let those two pass when lwIP does not know them.
+static inline int vc_setsockopt(int s, int level, int optname, const void* optval, socklen_t optlen)
+{
+    int res = lwip_setsockopt(s, level, optname, optval, optlen);
+    if (res != 0 && level == SOL_SOCKET && (optname == SO_SNDBUF || optname == SO_RCVBUF)) {
+        return 0;
+    }
+    return res;
+}
+#define setsockopt vc_setsockopt
 #endif

@@ -76,6 +76,7 @@ list(APPEND srcs
     port/audio.c
     port/minial.cpp
     port/net_tanmatsu.c
+    port/crashlog.c
     port/sdlog.c
     port/trace.cpp
 )
@@ -120,6 +121,8 @@ set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANG
 # (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
+# Keep a crash report for the next run (port/crashlog.c)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 # Join Wi-Fi when network play starts (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z12Init_Networkv")
 
