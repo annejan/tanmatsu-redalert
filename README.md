@@ -7,7 +7,9 @@ portable version of the source code that Electronic Arts released under the
 GPL.
 
 > **Status: work in progress.** The menus, movies, missions, sound and a USB
-> mouse work on the Tanmatsu. Network play is not done.
+> mouse work on the Tanmatsu. Network play is in, but **untested**: the
+> badge joins Wi-Fi and opens the network lobby, but nobody has played a
+> network game with it yet.
 
 The app also builds for the Konsool, which is the same hardware.
 
@@ -47,6 +49,30 @@ or use the badge's own keys:
 | Other keys | The game's own keyboard commands |
 | Power button | Return to the launcher |
 
+## Network play (untested)
+
+Network play uses the game's LAN mode, which runs over UDP broadcasts on
+port 1234. Choose Multiplayer, then Network. The badge then joins the
+strongest Wi-Fi network that is stored in the launcher's Wi-Fi settings. This
+can take a few seconds, and the screen does not update meanwhile.
+
+It is untested: the lobby opens, but a game between two players has not been
+tried yet. Known requirements:
+
+- All players must be on the same network, and that network must not have
+  client isolation (guest networks often do). A phone hotspot is an option.
+- A PC player can use Vanilla Conquer. Allow UDP port 1234 in the PC's
+  firewall. With more than one network interface (Docker, VPN), Vanilla
+  Conquer broadcasts only on the last one it finds.
+
+Please report what you find in an issue.
+
+## Releases
+
+Every push builds the app for the Tanmatsu and the Konsool on GitHub
+Actions. A tag such as `v0.1.0` makes a GitHub release with
+`redalert-tanmatsu.bin` and `redalert-konsool.bin`.
+
 ## Building
 
 Install ESP-IDF v6.0.2 (`make prepare`), or put the path of an existing copy
@@ -85,8 +111,13 @@ Use `DEVICE=konsool` for the Konsool.
     the mix to the codec at 44100 Hz.
   - `main/usb_mouse.c` reads a USB mouse through `components/badge_hid`
     (from tanmatsu-lara).
-  - The log goes to `/sd/redalert/log.txt`, because the P4 has no serial
-    console on the Tanmatsu.
+  - `main/network.c` starts the radio (ESP-Hosted on the ESP32-C6) and
+    joins Wi-Fi when network play starts. `net_tanmatsu.c` adds the
+    `getifaddrs()` that upstream's UDP code needs.
+  - The log goes to `/sd/redalert/log.txt`, and the engine's own messages
+    to `/sd/redalert/stderr.txt`, because the P4 has no serial console on
+    the Tanmatsu. After a crash, `crashlog.c` writes the registers and the
+    code addresses on the stack to the log of the next run.
   - `vc_tanmatsu.cpp` starts the game on a task with a 256 KB stack in
     PSRAM. When the game exits, the badge returns to the launcher.
 - The engine has about 700 KB of static data. `linker.lf` puts it in PSRAM.

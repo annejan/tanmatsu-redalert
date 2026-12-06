@@ -1,6 +1,6 @@
 {
   "name": "Red Alert",
-  "description": "Command & Conquer: Red Alert on the Vanilla Conquer engine, with sound, USB mouse and LAN play. Bring your own game data: copy REDALERT.MIX to /redalert and each CD's MAIN.MIX to /redalert/allied, /redalert/soviet (and counterstrike, aftermath) on the SD card. The 2008 freeware CDs work.",
+  "description": "Command & Conquer: Red Alert on the Vanilla Conquer engine, with sound and USB mouse. LAN play is in but untested. Bring your own game data: copy REDALERT.MIX to /redalert and each CD's MAIN.MIX to /redalert/allied, /redalert/soviet (and counterstrike, aftermath) on the SD card. The 2008 freeware CDs work.",
   "repository_url": "https://github.com/annejan/tanmatsu-redalert",
   "categories": [
     "games"
