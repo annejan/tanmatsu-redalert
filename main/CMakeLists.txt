@@ -14,6 +14,7 @@ idf_component_register(
 		usb
 		tanmatsu-wifi
 		esp_netif
+		esp_timer
 	INCLUDE_DIRS
 		"."
 )

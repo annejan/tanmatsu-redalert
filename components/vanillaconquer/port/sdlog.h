@@ -16,6 +16,9 @@ extern "C" {
 /// Start copying the log to `path`. The previous log is kept as `old_path`.
 void sdlog_start(const char* path, const char* old_path);
 
+/// Push what was written so far to the card, so that it survives a hang.
+void sdlog_sync(void);
+
 /// Stop copying and close the file.
 void sdlog_stop(void);
 

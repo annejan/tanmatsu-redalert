@@ -78,3 +78,14 @@ void sdlog_stop(void) {
     }
     xSemaphoreGive(log_lock);
 }
+
+void sdlog_sync(void) {
+    if (log_lock == NULL || xSemaphoreTake(log_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return;
+    }
+    if (log_file != NULL) {
+        fflush(log_file);
+        fsync(fileno(log_file));
+    }
+    xSemaphoreGive(log_lock);
+}

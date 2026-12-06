@@ -11,6 +11,7 @@
 
 #include "bsp/device.h"
 #include "esp_heap_caps.h"
+#include "esp_system.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -44,6 +45,20 @@ static void game_task(void* arg)
 
 static TaskHandle_t game_handle = nullptr;
 
+// A failed allocation is logged at once (warnings reach the SD card before
+// anything else can go wrong): what was asked for, and what was left.
+static void alloc_failed(size_t size, uint32_t caps, const char* function)
+{
+    ESP_LOGW(TAG,
+             "Allocation of %u bytes (caps 0x%x) failed in %s; internal %u free (largest %u), PSRAM %u free",
+             (unsigned)size,
+             (unsigned)caps,
+             function ? function : "?",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
 // Every two seconds: is the game task alive, and how much memory is left.
 static void heartbeat_task(void* arg)
 {
@@ -55,11 +70,18 @@ static void heartbeat_task(void* arg)
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
                  game_handle ? (unsigned)uxTaskGetStackHighWaterMark(game_handle) : 0u);
+        sdlog_sync();
     }
 }
 
 extern "C" void vc_tanmatsu_start(void)
 {
+    heap_caps_register_failed_alloc_callback(alloc_failed);
+    esp_reset_reason_t reason = esp_reset_reason();
+    if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT) {
+        ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)reason);
+    }
+
     TaskHandle_t& handle = game_handle;
     BaseType_t res = xTaskCreatePinnedToCoreWithCaps(
         game_task, "redalert", GAME_STACK_SIZE, nullptr, 5, &handle, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
