@@ -8,6 +8,7 @@
 #include <SDL.h>
 
 #include "crashlog.h"
+#include "dircache.h"
 #include "profiler.h"
 #include "sdlog.h"
 
@@ -169,6 +170,50 @@ extern "C" int nanosleep(const struct timespec* req, struct timespec* rem)
 extern "C" void __wrap__Z27Check_Use_Compressed_Shapesv(void)
 {
     ESP_LOGI(TAG, "Keeping sprites compressed (no big shape buffer)");
+}
+
+// The engine counts an expansion as installed when its EXPAND.MIX or
+// EXPAND2.MIX is there, and then asks for the expansion's CD when it needs
+// it. Without the CD (the MAIN.MIX in /redalert/counterstrike or
+// /redalert/aftermath) a skirmish quits at once: on a PC the game would have
+// asked to insert the CD. Count an expansion only with its CD folder too.
+// Linked with -Wl,--wrap for both functions.
+static bool expansion_cd_present(const char* folder)
+{
+    char path[96];
+    snprintf(path, sizeof(path), VC_DATA_DIR "/%s/MAIN.MIX", folder);
+    dircache_resolve(path);  // the names on the card may be in lower case
+    bool present = access(path, F_OK) == 0;
+    if (!present) {
+        ESP_LOGW(TAG, "No %s: the expansion is off without it", path);
+    }
+    return present;
+}
+
+extern "C" bool __real__Z26Is_Counterstrike_Installedv(void);
+extern "C" bool __wrap__Z26Is_Counterstrike_Installedv(void)
+{
+    static int cd = -1;
+    if (!__real__Z26Is_Counterstrike_Installedv()) {
+        return false;
+    }
+    if (cd < 0) {
+        cd = expansion_cd_present("counterstrike");
+    }
+    return cd;
+}
+
+extern "C" bool __real__Z22Is_Aftermath_Installedv(void);
+extern "C" bool __wrap__Z22Is_Aftermath_Installedv(void)
+{
+    static int cd = -1;
+    if (!__real__Z22Is_Aftermath_Installedv()) {
+        return false;
+    }
+    if (cd < 0) {
+        cd = expansion_cd_present("aftermath");
+    }
+    return cd;
 }
 
 // Network play: join Wi-Fi only when the player asks for it (see

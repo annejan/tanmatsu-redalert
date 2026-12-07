@@ -132,6 +132,8 @@ set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANG
 # (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
+# An expansion counts as installed only with its CD folder (port/vc_tanmatsu.cpp)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z26Is_Counterstrike_Installedv" "-Wl,--wrap=_Z22Is_Aftermath_Installedv")
 # After a crash, restart into the launcher, and in debug builds keep a crash
 # report for the next run (port/crashlog.c)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
