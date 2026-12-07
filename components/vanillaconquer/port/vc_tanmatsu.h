@@ -14,6 +14,8 @@ extern "C" {
 // Mount point of the SD card and the folder the game data lives in.
 #define VC_SD_MOUNT "/sd"
 #define VC_DATA_DIR VC_SD_MOUNT "/redalert"
+// The same folder as the user sees it on the card in a card reader.
+#define VC_CARD_DIR "/redalert"
 
 // Run the game on a task with a large PSRAM stack. Returns once the task has
 // started; the game restarts the badge into the launcher when it quits.

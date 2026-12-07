@@ -83,8 +83,15 @@ static void heartbeat_task(void* arg)
 extern "C" void vc_tanmatsu_start(void)
 {
     heap_caps_register_failed_alloc_callback(alloc_failed);
-    crashlog_report();
-    crashlog_report_stall();
+    // A debug build restarts into the game after a crash or a stall, so that
+    // this run can log the report (see crashlog.c). Then go to the launcher.
+    bool crashed = crashlog_report();
+    crashed = crashlog_report_stall() || crashed;
+    if (crashed) {
+        ESP_LOGW(TAG, "Report written to the log; back to the launcher");
+        sdlog_stop();
+        bsp_device_restart_to_launcher();
+    }
     crashlog_watch();
     esp_reset_reason_t reason = esp_reset_reason();
     if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT) {

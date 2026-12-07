@@ -67,9 +67,13 @@ static void fatal_message(const char* message) {
     QueueHandle_t queue = NULL;
     if (bsp_input_get_queue(&queue) == ESP_OK) {
         bsp_input_event_t event;
+        // A key that was held when the screen came up must not close it with
+        // its release: wait a moment, forget what came in, take presses only.
+        vTaskDelay(pdMS_TO_TICKS(500));
         xQueueReset(queue);
         while (xQueueReceive(queue, &event, portMAX_DELAY) == pdTRUE) {
-            if (event.type == INPUT_EVENT_TYPE_KEYBOARD || event.type == INPUT_EVENT_TYPE_NAVIGATION) {
+            if (event.type == INPUT_EVENT_TYPE_KEYBOARD
+                || (event.type == INPUT_EVENT_TYPE_NAVIGATION && event.args_navigation.state)) {
                 break;
             }
         }
@@ -123,7 +127,7 @@ void app_main(void) {
     network_radio_off();
 
     if (mount_sd_card() != ESP_OK) {
-        fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_DATA_DIR " on the SD card.");
+        fatal_message("No SD card found.\n\nCopy the Red Alert game data to " VC_CARD_DIR " on the SD card.");
         return;
     }
 
@@ -144,8 +148,8 @@ void app_main(void) {
 
     if (!file_exists(VC_DATA_DIR "/REDALERT.MIX")) {
         fatal_message("Game data not found.\n\n"
-                      "Copy REDALERT.MIX to " VC_DATA_DIR " and MAIN.MIX\n"
-                      "from each CD to " VC_DATA_DIR "/allied and\n" VC_DATA_DIR "/soviet on the SD card.\n\n"
+                      "Copy REDALERT.MIX to " VC_CARD_DIR " and MAIN.MIX\n"
+                      "from each CD to " VC_CARD_DIR "/allied and\n" VC_CARD_DIR "/soviet on the SD card.\n\n"
                       "The freeware CDs from 2008 work.");
         return;
     }

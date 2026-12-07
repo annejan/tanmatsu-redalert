@@ -4,6 +4,14 @@
 // See crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
 // as the ESP-IDF documentation describes): record, then hand over. Release
 // builds keep only the wrapper, for the restart into the launcher.
+//
+// Where a crash restarts to:
+// - Release build: the launcher.
+// - Debug build: the game once more, which logs the report and then goes to
+//   the launcher (vc_tanmatsu_start()). Going to the launcher at once would
+//   lose the report: the launcher uses the LP RAM, where the record is, as
+//   heap. If that reporting run crashes too, the record is still unreported,
+//   and this time the restart goes to the launcher. (From tanmatsu-lara.)
 
 #include "crashlog.h"
 
@@ -42,6 +50,11 @@ static const char                     TAG[] = "crashlog";
 void __real_esp_panic_handler(panic_info_t* info);
 
 void __wrap_esp_panic_handler(panic_info_t* info) {
+#ifdef VC_RELEASE
+    const bool to_launcher = true;
+#else
+    const bool to_launcher = record.magic == CRASH_MAGIC;  // the run that reports crashed too
+#endif
     memset(&record, 0, sizeof(record));
     record.core = info->core;
     if (info->reason != NULL) {
@@ -68,13 +81,15 @@ void __wrap_esp_panic_handler(panic_info_t* info) {
     }
     record.magic = CRASH_MAGIC;
 
-    // Restart into the launcher, not into the game again: a crash during
-    // start-up would otherwise loop, and badgelink cannot reach a badge that
-    // keeps restarting. The launcher leaves the slug of the app to boot in
-    // RTC memory, and the restart keeps it; clear it, as
-    // bsp_device_restart_to_launcher() does.
+    // Restarting into the game again and again would loop on a crash at
+    // start-up, and badgelink cannot reach a badge that keeps restarting. The
+    // launcher leaves the slug of the app to boot in RTC memory, and the
+    // restart keeps it; clearing it, as bsp_device_restart_to_launcher()
+    // does, restarts into the launcher.
 #if CONFIG_BOOTLOADER_RESERVE_RTC_MEM
-    memset(bootloader_common_get_rtc_retain_mem()->custom, 0, sizeof(uint64_t));
+    if (to_launcher) {
+        memset(bootloader_common_get_rtc_retain_mem()->custom, 0, sizeof(uint64_t));
+    }
 #endif
 
     __real_esp_panic_handler(info);
@@ -82,11 +97,10 @@ void __wrap_esp_panic_handler(panic_info_t* info) {
 
 #ifndef VC_RELEASE  // the report and the stall detector: see crashlog.h
 
-void crashlog_report(void) {
+bool crashlog_report(void) {
     if (record.magic != CRASH_MAGIC) {
-        return;
+        return false;
     }
-    record.magic = 0;
 
     ESP_LOGW(TAG, "The previous run crashed: '%s' on core %d in task '%.16s'", record.reason, record.core,
              record.task);
@@ -110,6 +124,9 @@ void crashlog_report(void) {
     if (len > 0) {
         ESP_LOGW(TAG, "Code addresses on the stack:%s", line);
     }
+    // Only now: a crash before this point goes to the launcher (see the top).
+    record.magic = 0;
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,9 +231,9 @@ void crashlog_watch(void) {
     xTaskCreatePinnedToCore(watch_task, "ra-watch", 3072, NULL, configMAX_PRIORITIES - 2, NULL, 1);
 }
 
-void crashlog_report_stall(void) {
+bool crashlog_report_stall(void) {
     if (stall.magic != STALL_MAGIC) {
-        return;
+        return false;
     }
     stall.magic = 0;
     static const char* states[] = {"running", "ready", "blocked", "suspended", "deleted", "invalid"};
@@ -233,6 +250,7 @@ void crashlog_report_stall(void) {
                  states[t->state < 6 ? t->state : 5], t->core == 0 || t->core == 1 ? t->core : -1,
                  (unsigned long)t->mepc, (unsigned long)t->ra, line);
     }
+    return true;
 }
 
 #endif // VC_RELEASE

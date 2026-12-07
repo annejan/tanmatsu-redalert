@@ -14,3 +14,7 @@ CONFIG_ESP_DEBUG_STUBS_ENABLE=y
 CONFIG_ESP_WIFI_EXTRA_IRAM_OPT=n
 CONFIG_ESP_WIFI_SLP_IRAM_OPT=n
 CONFIG_BOOTLOADER_REGION_PROTECTION_ENABLE=n
+
+# LP RAM is not cacheable: an SD card buffer that malloc put there fails its
+# DMA with sdmmc error 0x106 (found by tanmatsu-lara 4c9d616).
+# CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP is not set
