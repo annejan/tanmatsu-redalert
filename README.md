@@ -108,6 +108,12 @@ make run DEVICE=tanmatsu            # start it
 
 Use `DEVICE=konsool` for the Konsool.
 
+When AppFS is full, `make install-sd DEVICE=tanmatsu` puts the app in
+`/sd/apps/com.annejan.redalert` on the SD card instead. The launcher lists it
+there and copies it into AppFS when you start it. If the app was installed
+with `make install` before, remove that copy first: `badgelink.sh appfs
+delete com.annejan.redalert` and the folder `/int/apps/com.annejan.redalert`.
+
 This is the debug build. It writes a log to `/sd/redalert/log.txt`, and
 after a crash or a hang it writes a report to the log of the next run. Add
 `RELEASE=1` to `make build` and `make install` for the release build, which

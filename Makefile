@@ -5,8 +5,12 @@ PORT ?= /dev/ttyACM0
 # Application metadata (see metadata/metadata.json)
 APP_SLUG ?= com.annejan.redalert
 APP_TITLE ?= Red Alert
-APP_REVISION ?= 1
+APP_REVISION ?= 3
 APP_DIR ?= /int/apps/$(APP_SLUG)
+# install-sd: the launcher lists apps in /sd/apps/<slug> and copies the
+# executable that metadata.json names into AppFS when it starts the app.
+SD_APP_DIR ?= /sd/apps/$(APP_SLUG)
+APP_EXECUTABLE ?= redalert.bin
 
 # Build parameters
 # RELEASE=1: no log, crash report or other debugging aids (sdkconfigs/release
@@ -73,11 +77,27 @@ install: build install-metadata
 .PHONY: install-metadata
 install-metadata:
 	cd badgelink/tools; \
-	./badgelink.sh fs mkdir $(APP_DIR) || true; \
+	./badgelink.sh fs stat $(APP_DIR) > /dev/null 2>&1 || ./badgelink.sh fs mkdir $(APP_DIR); \
 	./badgelink.sh fs upload $(APP_DIR)/metadata.json ../../metadata/metadata.json; \
 	./badgelink.sh fs upload $(APP_DIR)/icon16.png ../../metadata/icon16.png; \
 	./badgelink.sh fs upload $(APP_DIR)/icon32.png ../../metadata/icon32.png; \
 	./badgelink.sh fs upload $(APP_DIR)/icon64.png ../../metadata/icon64.png
+
+# Install on the SD card instead of AppFS, which is full with several games.
+# The launcher copies the app into AppFS at launch, and with "Auto-cleanup
+# AppFS" it removes the least recently used copies of such apps again.
+# "fs mkdir" on a folder that exists makes badgelink time out: stat first.
+.PHONY: install-sd
+install-sd: build
+	cd badgelink/tools; \
+	for dir in /sd/apps $(SD_APP_DIR); do \
+		./badgelink.sh fs stat $$dir > /dev/null 2>&1 || ./badgelink.sh fs mkdir $$dir; \
+	done; \
+	./badgelink.sh fs upload $(SD_APP_DIR)/metadata.json ../../metadata/metadata.json; \
+	./badgelink.sh fs upload $(SD_APP_DIR)/icon16.png ../../metadata/icon16.png; \
+	./badgelink.sh fs upload $(SD_APP_DIR)/icon32.png ../../metadata/icon32.png; \
+	./badgelink.sh fs upload $(SD_APP_DIR)/icon64.png ../../metadata/icon64.png; \
+	./badgelink.sh fs upload $(SD_APP_DIR)/$(APP_EXECUTABLE) ../../$(BUILD)/application.bin
 
 .PHONY: run
 run:
