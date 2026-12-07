@@ -82,7 +82,9 @@ static void fatal_message(const char* message) {
 static esp_err_t mount_sd_card(void) {
     esp_err_t err = ESP_FAIL;
     for (int attempt = 0; attempt < 3; attempt++) {
-        err = bsp_storage_mount(BSP_STORAGE_TYPE_SDCARD, VC_SD_MOUNT);
+        // More open files than the BSP's default of 10: the log, the engine's
+        // MIX archives, music and movies, and the files filepool.c keeps open.
+        err = bsp_storage_mount_advanced(BSP_STORAGE_TYPE_SDCARD, VC_SD_MOUNT, 32, false);
         if (err == ESP_OK) {
             return ESP_OK;
         }

@@ -89,7 +89,7 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS shim ${VC} ${VC}/common ${VC}/redalert
-    PRIV_REQUIRES mbedtls badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
+    PRIV_REQUIRES mbedtls bootloader_support badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
     LDFRAGMENTS linker.lf
 )
 
@@ -132,10 +132,9 @@ set_source_files_properties(${srcs} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANG
 # (port/vc_tanmatsu.cpp)
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=exit")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=_Z27Check_Use_Compressed_Shapesv")
-# Keep a crash report for the next run (port/crashlog.c)
-if(NOT VC_RELEASE)
-    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
-endif()
+# After a crash, restart into the launcher, and in debug builds keep a crash
+# report for the next run (port/crashlog.c)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 # Faster file access and its statistics (port/trace.cpp, port/filepool.c,
 # port/dircache.c), and the MIX file check on the SHA accelerator
 # (port/sha_fast.cpp)

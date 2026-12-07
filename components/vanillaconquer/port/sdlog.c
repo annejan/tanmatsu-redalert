@@ -112,6 +112,7 @@ static bool drain(bool* sync) {
 static void writer_task(void* arg) {
     (void)arg;
     TickType_t last_sync = xTaskGetTickCount();
+    bool       unsynced  = false;  // written, but not yet in the directory
     for (;;) {
         // Gather lines for a moment: one write for many lines.
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
@@ -124,11 +125,16 @@ static void writer_task(void* arg) {
         }
         if (wrote) {
             fflush(log_file);
+            unsynced = true;
         }
+        // FatFS puts the new file size in the directory only on a sync: until
+        // then a crash loses the lines. Errors and warnings at once, the rest
+        // every 2 seconds.
         TickType_t now = xTaskGetTickCount();
-        if ((sync || stopping) && (wrote || now - last_sync > pdMS_TO_TICKS(2000))) {
+        if (unsynced && (sync || stopping || now - last_sync >= pdMS_TO_TICKS(2000))) {
             fsync(fileno(log_file));
             last_sync = now;
+            unsynced  = false;
         }
         if (stopping) {
             fclose(log_file);

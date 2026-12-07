@@ -5,10 +5,11 @@
 //
 // Video backend for the Tanmatsu, in place of upstream's common/video_sdl2.cpp.
 //
-// The engine draws 8-bit palettised surfaces. The visible one is turned into
-// RGB565 with the current palette, the mouse cursor is drawn on top (the
-// engine relies on the backend for that, like SDL2's software cursor), and
-// display.c scales and rotates the result onto the panel on the other core.
+// The engine draws 8-bit palettised surfaces. Each frame the visible one is
+// copied, the mouse cursor is drawn on top (the engine relies on the backend
+// for that, like SDL2's software cursor), and display.c turns the copy into
+// RGB565 through the palette and scales and rotates it onto the panel, with
+// the PPA on the other core.
 
 #include "crashlog.h"
 #include "display.h"
@@ -27,9 +28,13 @@
 
 static const char TAG[] = "video";
 
-static uint16_t palette565[256];
+// The current palette, as the PPA reads it: ARGB8888.
+static uint32_t palette_argb[256];
 
-static uint16_t* pictures[2] = {nullptr, nullptr};
+// Two pictures, each with the palette it was drawn with: one is read by the
+// PPA while the next one is drawn.
+static uint8_t* pictures[2] = {nullptr, nullptr};
+static uint32_t picture_palettes[2][256];
 static int picture_index = 0;
 static int game_w = 0;
 static int game_h = 0;
@@ -86,7 +91,7 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
         display_present_wait();
         for (auto& picture : pictures) {
             heap_caps_free(picture);
-            picture = display_alloc_buffer(w, h);
+            picture = display_alloc_l8_buffer(w, h);
             if (picture == nullptr) {
                 ESP_LOGE(TAG, "No memory for a %dx%d picture", w, h);
                 return false;
@@ -204,7 +209,11 @@ void Set_DD_Palette(void* rpalette)
         unsigned r = rgb[i * 3] & 0x3F;
         unsigned g = rgb[i * 3 + 1] & 0x3F;
         unsigned b = rgb[i * 3 + 2] & 0x3F;
-        palette565[i] = (uint16_t)(((r >> 1) << 11) | (g << 5) | (b >> 1));
+        // 6-bit VGA levels to 8 bits; the PPA's RGB565 keeps the top bits.
+        r = (r << 2) | (r >> 4);
+        g = (g << 2) | (g >> 4);
+        b = (b << 2) | (b >> 4);
+        palette_argb[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
     }
 }
 
@@ -335,13 +344,9 @@ public:
         }
     }
 
-    void Render(uint16_t* out) const
+    void Render(uint8_t* out) const
     {
-        const uint8_t* in = pixels;
-        size_t count = (size_t)width * height;
-        for (size_t i = 0; i < count; i++) {
-            out[i] = palette565[in[i]];
-        }
+        memcpy(out, pixels, (size_t)width * height);
     }
 
     int width;
@@ -351,7 +356,7 @@ private:
     uint8_t* pixels;
 };
 
-static void Draw_Cursor(uint16_t* out, int w, int h)
+static void Draw_Cursor(uint8_t* out, int w, int h)
 {
     if (cursor.Raw == nullptr || Get_Mouse_State() != 0) {
         return; // no cursor image yet, or the mouse is hidden
@@ -368,7 +373,7 @@ static void Draw_Cursor(uint16_t* out, int w, int h)
             int x = x0 + cx;
             uint8_t index = cursor.Raw[cy * cursor.W + cx];
             if (x >= 0 && x < w && index != 0) { // colour 0 is transparent
-                out[y * w + x] = palette565[index];
+                out[y * w + x] = index;
             }
         }
     }
@@ -395,13 +400,17 @@ void Video_Render_Frame()
     }
     frames++;
 
-    // Two pictures: one is read by the PPA while the next one is drawn.
-    uint16_t* picture = pictures[picture_index];
+    // The PPA may still be reading the other picture. This one was handed
+    // over two frames ago, and the last display_present_l8_async() call
+    // waited until it was done with it.
+    uint8_t* picture = pictures[picture_index];
+    uint32_t* palette = picture_palettes[picture_index];
     picture_index ^= 1;
 
     frontSurface->Render(picture);
     Draw_Cursor(picture, game_w, game_h);
-    display_present_async(picture);
+    memcpy(palette, palette_argb, sizeof(palette_argb));
+    display_present_l8_async(picture, palette);
 }
 
 /*

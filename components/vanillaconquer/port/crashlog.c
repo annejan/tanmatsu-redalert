@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // See crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
-// as the ESP-IDF documentation describes): record, then hand over.
-
-#ifndef VC_RELEASE  // see crashlog.h
+// as the ESP-IDF documentation describes): record, then hand over. Release
+// builds keep only the wrapper, for the restart into the launcher.
 
 #include "crashlog.h"
+
+#include "bootloader_common.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -67,8 +68,19 @@ void __wrap_esp_panic_handler(panic_info_t* info) {
     }
     record.magic = CRASH_MAGIC;
 
+    // Restart into the launcher, not into the game again: a crash during
+    // start-up would otherwise loop, and badgelink cannot reach a badge that
+    // keeps restarting. The launcher leaves the slug of the app to boot in
+    // RTC memory, and the restart keeps it; clear it, as
+    // bsp_device_restart_to_launcher() does.
+#if CONFIG_BOOTLOADER_RESERVE_RTC_MEM
+    memset(bootloader_common_get_rtc_retain_mem()->custom, 0, sizeof(uint64_t));
+#endif
+
     __real_esp_panic_handler(info);
 }
+
+#ifndef VC_RELEASE  // the report and the stall detector: see crashlog.h
 
 void crashlog_report(void) {
     if (record.magic != CRASH_MAGIC) {

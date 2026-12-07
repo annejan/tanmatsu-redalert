@@ -12,6 +12,11 @@
 // framebuffers. With two of those, the PPA draws into the one not on screen
 // and handing it back to the driver flips to it instead of copying it.
 //
+// An 8-bit picture (display_present_l8_async) goes through the PPA twice: its
+// blending engine turns it into RGB565 through the palette (L8 input, which
+// components/esp_driver_ppa adds to ESP-IDF's driver, from tanmatsu-descent),
+// then scale and rotate as above. Both on the present task.
+//
 // The approach follows TIC-80's Tanmatsu port (src/system/tanmatsu/display.c,
 // MIT licence), which worked out the no-copy path through esp_lcd_panel_dpi.c.
 
@@ -61,6 +66,12 @@ static uint16_t*                panel_fb_back = NULL;  // being drawn
 static uint16_t*                scratch       = NULL;  // fallback when the driver's buffers are out of reach
 static ppa_client_handle_t      ppa_client    = NULL;
 static ppa_srm_rotation_angle_t ppa_rotation  = PPA_SRM_ROTATION_ANGLE_0;
+static ppa_client_handle_t      blend_client  = NULL;  // L8 to RGB565; NULL: the CPU does it
+
+// The RGB565 version of an 8-bit picture, made on the present task.
+static uint16_t* l8_rgb        = NULL;
+static size_t    l8_rgb_width  = 0;
+static size_t    l8_rgb_height = 0;
 
 // Handing a buffer to the driver only makes the DSI switch to it when the
 // current refresh ends. Until then the old front buffer may still be scanned
@@ -131,6 +142,10 @@ static void layout(void) {
              (unsigned)blit_width, (unsigned)blit_height, (unsigned)offset_x, (unsigned)offset_y);
 }
 
+uint8_t* display_alloc_l8_buffer(size_t width, size_t height) {
+    return heap_caps_aligned_calloc(BUFFER_ALIGNMENT, 1, align_up(width * height), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
 esp_err_t display_init(size_t width, size_t height) {
     bsp_display_color_format_t color_format = 0;
     bsp_display_endianness_t   endianness   = BSP_DISPLAY_ENDIAN_LITTLE;
@@ -175,8 +190,17 @@ esp_err_t display_init(size_t width, size_t height) {
         ppa_client = NULL;
     }
 
-    ESP_LOGI(TAG, "Panel %ux%u, %s%s", (unsigned)panel_width, (unsigned)panel_height, ppa_client ? "PPA" : "CPU",
-             panel_fb_back ? ", double buffered" : "");
+    ppa_client_config_t blend_config = {
+        .oper_type             = PPA_OPERATION_BLEND,
+        .max_pending_trans_num = 1,
+    };
+    if (ppa_register_client(&blend_config, &blend_client) != ESP_OK) {
+        ESP_LOGW(TAG, "No PPA blend client, converting 8-bit pictures on the CPU");
+        blend_client = NULL;
+    }
+
+    ESP_LOGI(TAG, "Panel %ux%u, %s%s%s", (unsigned)panel_width, (unsigned)panel_height, ppa_client ? "PPA" : "CPU",
+             blend_client ? ", palette by PPA" : "", panel_fb_back ? ", double buffered" : "");
     return display_set_picture_size(width, height);
 }
 
@@ -352,21 +376,105 @@ static void present_now(const uint16_t* picture) {
     }
 }
 
+// Turns an 8-bit picture into RGB565 through `palette` (ARGB8888 entries).
+static const uint16_t* convert_l8(const uint8_t* picture, const uint32_t* palette) {
+    if (l8_rgb == NULL || l8_rgb_width != pic_width || l8_rgb_height != pic_height) {
+        heap_caps_free(l8_rgb);
+        l8_rgb = display_alloc_buffer(pic_width, pic_height);
+        if (l8_rgb == NULL) {
+            ESP_LOGE(TAG, "No memory for the RGB565 picture");
+            return NULL;
+        }
+        l8_rgb_width  = pic_width;
+        l8_rgb_height = pic_height;
+    }
+
+    if (blend_client != NULL) {
+        // The picture as both background and foreground, the foreground
+        // opaque: the result is the picture through the palette.
+        const ppa_in_pic_blk_config_t in = {
+            .buffer   = picture,
+            .pic_w    = pic_width,
+            .pic_h    = pic_height,
+            .block_w  = pic_width,
+            .block_h  = pic_height,
+            .blend_cm = PPA_BLEND_COLOR_MODE_A8,  // read as L8 through the palette
+        };
+        const ppa_blend_oper_config_t operation = {
+            .in_bg = in,
+            .in_fg = in,
+            .out =
+                {
+                    .buffer      = l8_rgb,
+                    .buffer_size = align_up(pic_width * pic_height * sizeof(uint16_t)),
+                    .pic_w       = pic_width,
+                    .pic_h       = pic_height,
+                    .blend_cm    = PPA_BLEND_COLOR_MODE_RGB565,
+                },
+            .bg_alpha_update_mode = PPA_ALPHA_FIX_VALUE,
+            .bg_alpha_fix_val     = 255,
+            .fg_alpha_update_mode = PPA_ALPHA_FIX_VALUE,
+            .fg_alpha_fix_val     = 255,
+            .mode                 = PPA_TRANS_MODE_BLOCKING,
+        };
+        ppa_blend_set_l8_clut(palette);
+        esp_err_t res = ppa_do_blend(blend_client, &operation);
+        ppa_blend_set_l8_clut(NULL);
+        if (res == ESP_OK) {
+            return l8_rgb;
+        }
+        ESP_LOGW(TAG, "PPA blend failed (%s), converting on the CPU", esp_err_to_name(res));
+        ppa_unregister_client(blend_client);
+        blend_client = NULL;
+    }
+
+    uint16_t table[256];
+    for (int i = 0; i < 256; i++) {
+        uint32_t c = palette[i];
+        table[i]   = (uint16_t)(((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F));
+    }
+    size_t count = pic_width * pic_height;
+    for (size_t i = 0; i < count; i++) {
+        l8_rgb[i] = table[picture[i]];
+    }
+    return l8_rgb;
+}
+
 // The present task: it scales, rotates and flips one picture while the game
 // renders the next one.
 static TaskHandle_t      present_task    = NULL;
 static SemaphoreHandle_t present_idle    = NULL;
 static const uint16_t*   present_picture = NULL;
+static const uint8_t*    present_l8      = NULL;  // instead of present_picture
+static const uint32_t*   present_palette = NULL;
+
+static void present_one(void) {
+    if (present_l8 != NULL) {
+        present_now(convert_l8(present_l8, present_palette));
+    } else {
+        present_now(present_picture);
+    }
+}
 
 static void present_task_entry(void* arg) {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        present_now(present_picture);
+        present_one();
         xSemaphoreGive(present_idle);
     }
 }
 
+static void start_present(const uint16_t* picture, const uint8_t* l8, const uint32_t* palette);
+
 void display_present_async(const uint16_t* picture) {
+    start_present(picture, NULL, NULL);
+}
+
+void display_present_l8_async(const uint8_t* picture, const uint32_t* palette) {
+    start_present(NULL, picture, palette);
+}
+
+static void start_present(const uint16_t* picture, const uint8_t* l8, const uint32_t* palette) {
     if (present_task == NULL) {
         present_idle = xSemaphoreCreateBinary();
         if (present_idle == NULL ||
@@ -376,8 +484,11 @@ void display_present_async(const uint16_t* picture) {
                 vSemaphoreDelete(present_idle);
                 present_idle = NULL;
             }
-            present_task = NULL;
-            present_now(picture);
+            present_task    = NULL;
+            present_picture = picture;
+            present_l8      = l8;
+            present_palette = palette;
+            present_one();
             return;
         }
         xSemaphoreGive(present_idle);
@@ -385,6 +496,8 @@ void display_present_async(const uint16_t* picture) {
 
     xSemaphoreTake(present_idle, portMAX_DELAY);  // the previous picture is done
     present_picture = picture;
+    present_l8      = l8;
+    present_palette = palette;
     xTaskNotifyGive(present_task);
 }
 

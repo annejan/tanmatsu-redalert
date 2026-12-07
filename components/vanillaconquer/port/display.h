@@ -31,6 +31,14 @@ void display_present(const uint16_t* picture);
 /// returns or the next display_present_async() call has returned.
 void display_present_async(const uint16_t* picture);
 
+/// Allocate an 8-bit picture buffer for display_present_l8_async().
+uint8_t* display_alloc_l8_buffer(size_t width, size_t height);
+
+/// Like display_present_async(), for an 8-bit picture and its palette (256
+/// ARGB8888 entries). The PPA turns it into RGB565 on the present task. Do not
+/// write the picture or the palette until it is done (as above).
+void display_present_l8_async(const uint8_t* picture, const uint32_t* palette);
+
 /// Wait until the picture from display_present_async() is on the panel.
 void display_present_wait(void);
 

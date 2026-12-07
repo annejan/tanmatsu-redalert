@@ -220,6 +220,11 @@ private:
     bool CursorKey[4] = {};
     int64_t CursorHeldSince = 0;
     int64_t LastCursorUpdate = 0;
+
+    // The badge's space keys held down, and whether a USB keyboard's space
+    // bar is (see Handle_Scancode).
+    int BadgeSpaces = 0;
+    bool UsbSpaceDown = false;
 };
 
 void WWKeyboardClassTanmatsu::Mouse_Button(unsigned short vk, bool pressed)
@@ -250,7 +255,17 @@ void WWKeyboardClassTanmatsu::Handle_Scancode(uint32_t code)
         cursor_key = 3;
         break;
     case BSP_INPUT_SCANCODE_SPACE:
-        return; // the three space keys come as navigation events instead
+        // The badge's three space keys come as navigation events, which are in
+        // the queue before this scancode. A USB keyboard sends only the
+        // scancode (from tanmatsu-duke3d).
+        if (!release && BadgeSpaces == 0 && !UsbSpaceDown) {
+            UsbSpaceDown = true;
+            Put_Key_Message(SDL_SCANCODE_SPACE, false);
+        } else if (release && UsbSpaceDown && BadgeSpaces == 0) {
+            UsbSpaceDown = false;
+            Put_Key_Message(SDL_SCANCODE_SPACE, true);
+        }
+        return;
     default:
         break;
     }
@@ -272,6 +287,14 @@ void WWKeyboardClassTanmatsu::Handle_Scancode(uint32_t code)
 
 void WWKeyboardClassTanmatsu::Handle_Navigation(const bsp_input_event_args_navigation_t& nav)
 {
+    if (nav.key == BSP_INPUT_NAVIGATION_KEY_SPACE_L || nav.key == BSP_INPUT_NAVIGATION_KEY_SPACE_M
+        || nav.key == BSP_INPUT_NAVIGATION_KEY_SPACE_R) {
+        BadgeSpaces += nav.state ? 1 : -1;
+        if (BadgeSpaces < 0) {
+            BadgeSpaces = 0;
+        }
+    }
+
     switch (nav.key) {
     case BSP_INPUT_NAVIGATION_KEY_SPACE_L:
         Mouse_Button(VK_LBUTTON, nav.state);
