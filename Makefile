@@ -5,7 +5,7 @@ PORT ?= /dev/ttyACM0
 # Application metadata (see metadata/metadata.json)
 APP_SLUG ?= com.annejan.redalert
 APP_TITLE ?= Red Alert
-APP_REVISION ?= 3
+APP_REVISION ?= 4
 APP_DIR ?= /int/apps/$(APP_SLUG)
 # install-sd: the launcher lists apps in /sd/apps/<slug> and copies the
 # executable that metadata.json names into AppFS when it starts the app.

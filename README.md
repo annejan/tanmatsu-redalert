@@ -36,7 +36,8 @@ The expansions also need files that are not on their CDs: the expansion
 installers make them. The game shows the Counterstrike missions only with
 `EXPAND.MIX`, and the Aftermath missions only with `EXPAND2.MIX`,
 `HIRES1.MIX` and `LORES1.MIX`. Copy them from an installed copy of the game
-to `/redalert`.
+to `/redalert`. An expansion stays off while the `MAIN.MIX` of its CD is not
+in its folder.
 
 The Steam release ("Command & Conquer Red Alert") has everything in its
 install folder, and it does not have to run. Copy `REDALERT.MIX`,
@@ -56,12 +57,13 @@ or use the badge's own keys:
 | Arrow keys | Move the cursor. Hold to go faster. Push against a screen edge to scroll the map. |
 | Left space bar | Left mouse button |
 | Right space bar | Right mouse button |
-| Middle space bar | Space |
+| Middle space bar, or the space bar of a USB keyboard | Space |
 | Volume keys | Speaker volume |
 | Other keys | The game's own keyboard commands |
 
 To stop playing, choose Exit in the game's main menu: the badge then returns
-to the launcher. Do not use the power button while the game runs. Once, after
+to the launcher. The USB mouse can be unplugged and plugged in again while
+the game runs. After a crash, the badge also returns to the launcher. Do not use the power button while the game runs. Once, after
 that, the badge did not start again until its battery was disconnected.
 
 ## Network play (untested)
@@ -114,8 +116,9 @@ there and copies it into AppFS when you start it. If the app was installed
 with `make install` before, remove that copy first: `badgelink.sh appfs
 delete com.annejan.redalert` and the folder `/int/apps/com.annejan.redalert`.
 
-This is the debug build. It writes a log to `/sd/redalert/log.txt`, and
-after a crash or a hang it writes a report to the log of the next run. Add
+This is the debug build. It writes a log to `/sd/redalert/log.txt`. After a
+crash or a hang it starts the game once more, writes a report to the log,
+and then returns to the launcher. Add
 `RELEASE=1` to `make build` and `make install` for the release build, which
 leaves all that out (in `build/<device>-release`).
 
@@ -127,11 +130,15 @@ leaves all that out (in `build/<device>-release`).
 - The build uses the engine's SDL2 code paths without SDL. `shim/` has the
   few SDL names that the engine uses outside its SDL backends.
 - `port/` has the Tanmatsu backends:
-  - `video_tanmatsu.cpp` turns the 8-bit game picture into RGB565 and draws
-    the mouse cursor on it.
-  - `display.c` uses the P4's Pixel Processing Accelerator (PPA) to scale
-    the 640×400 picture by 1.1875 and rotate it onto the 800×480 panel, on
-    the second core. It comes from
+  - `video_tanmatsu.cpp` copies the 8-bit game picture and its palette and
+    draws the mouse cursor on it.
+  - `display.c` uses the P4's Pixel Processing Accelerator (PPA), on the
+    second core, to turn the 8-bit picture into RGB565 through its palette,
+    then to scale the 640×400 picture by 1.1875 and rotate it onto the
+    800×480 panel. The palette step needs the copy of ESP-IDF's PPA driver
+    in `components/esp_driver_ppa`, from
+    [tanmatsu-descent](https://github.com/annejan/tanmatsu-descent): 6 ms
+    per frame instead of 16 ms on the CPU. The scaling comes from
     [tanmatsu-lara](https://github.com/annejan/tanmatsu-lara).
   - `wwkeyboard_tanmatsu.cpp` turns the BSP's PC scancodes into the
     engine's key numbers and lets the keys stand in for the mouse.
@@ -149,7 +156,8 @@ leaves all that out (in `build/<device>-release`).
     the Tanmatsu. After a crash, `crashlog.c` writes the registers and the
     code addresses on the stack to the log of the next run. When the game
     makes no progress for 30 s, it records where every task waits and
-    restarts.
+    restarts. After the report, the game returns to the launcher. Every 5 s
+    the log shows the frame rate and where a frame's time goes.
   - Start-up takes about 7 seconds to the intro. Most of the time went to
     the SD card, and these make it faster:
     - `dircache.c` answers the engine's many lookups of files that are not
