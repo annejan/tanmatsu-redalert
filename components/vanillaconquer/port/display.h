@@ -31,6 +31,17 @@ void display_present(const uint16_t* picture);
 /// returns or the next display_present_async() call has returned.
 void display_present_async(const uint16_t* picture);
 
+/// Time spent since the last call, in microseconds: on the present task
+/// converting 8-bit pictures and scaling, rotating and showing them, and on
+/// the caller waiting for the present task to take the next picture.
+typedef struct {
+    uint32_t frames;
+    uint32_t convert_us;
+    uint32_t present_us;
+    uint32_t wait_us;
+} display_stats_t;
+void display_take_stats(display_stats_t* out);
+
 /// Allocate an 8-bit picture buffer for display_present_l8_async().
 uint8_t* display_alloc_l8_buffer(size_t width, size_t height);
 

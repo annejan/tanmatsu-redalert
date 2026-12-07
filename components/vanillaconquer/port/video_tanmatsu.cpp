@@ -23,6 +23,7 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
 #include <cstring>
 
@@ -407,10 +408,40 @@ void Video_Render_Frame()
     uint32_t* palette = picture_palettes[picture_index];
     picture_index ^= 1;
 
+#ifndef VC_RELEASE
+    int64_t render_start = esp_timer_get_time();
+#endif
     frontSurface->Render(picture);
     Draw_Cursor(picture, game_w, game_h);
     memcpy(palette, palette_argb, sizeof(palette_argb));
+#ifndef VC_RELEASE
+    static int64_t  stats_start = 0;
+    static uint64_t render_us   = 0;
+    int64_t         now         = esp_timer_get_time();
+    render_us += now - render_start;
+#endif
     display_present_l8_async(picture, palette);
+
+#ifndef VC_RELEASE
+    // Every 5 s: where a frame's time goes, to see what the PPA conversion
+    // saves (issue #4).
+    if (stats_start == 0) {
+        stats_start = now;
+        display_stats_t discard;
+        display_take_stats(&discard);
+    } else if (now - stats_start >= 5000000) {
+        display_stats_t s;
+        display_take_stats(&s);
+        unsigned n = s.frames > 0 ? s.frames : 1;
+        ESP_LOGI(TAG,
+                 "%.1f frames/s; game thread per frame: render %.2f ms, wait %.2f ms; "
+                 "present task per frame: convert %.2f ms, scale and show %.2f ms",
+                 s.frames * 1e6 / (now - stats_start), render_us / 1000.0 / n, s.wait_us / 1000.0 / n,
+                 s.convert_us / 1000.0 / n, s.present_us / 1000.0 / n);
+        stats_start = now;
+        render_us   = 0;
+    }
+#endif
 }
 
 /*

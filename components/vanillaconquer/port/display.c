@@ -377,6 +377,18 @@ static void present_now(const uint16_t* picture) {
 }
 
 // Turns an 8-bit picture into RGB565 through `palette` (ARGB8888 entries).
+static void convert_l8_cpu(const uint8_t* picture, const uint32_t* palette) {
+    uint16_t table[256];
+    for (int i = 0; i < 256; i++) {
+        uint32_t c = palette[i];
+        table[i]   = (uint16_t)(((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F));
+    }
+    size_t count = pic_width * pic_height;
+    for (size_t i = 0; i < count; i++) {
+        l8_rgb[i] = table[picture[i]];
+    }
+}
+
 static const uint16_t* convert_l8(const uint8_t* picture, const uint32_t* palette) {
     if (l8_rgb == NULL || l8_rgb_width != pic_width || l8_rgb_height != pic_height) {
         heap_caps_free(l8_rgb);
@@ -388,6 +400,18 @@ static const uint16_t* convert_l8(const uint8_t* picture, const uint32_t* palett
         l8_rgb_width  = pic_width;
         l8_rgb_height = pic_height;
     }
+
+#ifndef VC_RELEASE
+    // Once, to compare: what the CPU takes for the same conversion (the PPA
+    // overwrites the result below).
+    static unsigned l8_frames = 0;
+    if (blend_client != NULL && ++l8_frames == 300) {
+        int64_t start = esp_timer_get_time();
+        convert_l8_cpu(picture, palette);
+        ESP_LOGI(TAG, "The same palette conversion on the CPU: %.2f ms",
+                 (esp_timer_get_time() - start) / 1000.0);
+    }
+#endif
 
     if (blend_client != NULL) {
         // The picture as both background and foreground, the foreground
@@ -428,15 +452,7 @@ static const uint16_t* convert_l8(const uint8_t* picture, const uint32_t* palett
         blend_client = NULL;
     }
 
-    uint16_t table[256];
-    for (int i = 0; i < 256; i++) {
-        uint32_t c = palette[i];
-        table[i]   = (uint16_t)(((c >> 8) & 0xF800) | ((c >> 5) & 0x07E0) | ((c >> 3) & 0x001F));
-    }
-    size_t count = pic_width * pic_height;
-    for (size_t i = 0; i < count; i++) {
-        l8_rgb[i] = table[picture[i]];
-    }
+    convert_l8_cpu(picture, palette);
     return l8_rgb;
 }
 
@@ -448,12 +464,32 @@ static const uint16_t*   present_picture = NULL;
 static const uint8_t*    present_l8      = NULL;  // instead of present_picture
 static const uint32_t*   present_palette = NULL;
 
+// Time spent, for display_take_stats().
+static portMUX_TYPE stats_mux = portMUX_INITIALIZER_UNLOCKED;
+static display_stats_t stats;
+
 static void present_one(void) {
+    int64_t t0 = esp_timer_get_time();
+    const uint16_t* picture = present_picture;
     if (present_l8 != NULL) {
-        present_now(convert_l8(present_l8, present_palette));
-    } else {
-        present_now(present_picture);
+        picture = convert_l8(present_l8, present_palette);
     }
+    int64_t t1 = esp_timer_get_time();
+    present_now(picture);
+    int64_t t2 = esp_timer_get_time();
+
+    taskENTER_CRITICAL(&stats_mux);
+    stats.frames++;
+    stats.convert_us += (uint32_t)(t1 - t0);
+    stats.present_us += (uint32_t)(t2 - t1);
+    taskEXIT_CRITICAL(&stats_mux);
+}
+
+void display_take_stats(display_stats_t* out) {
+    taskENTER_CRITICAL(&stats_mux);
+    *out = stats;
+    memset(&stats, 0, sizeof(stats));
+    taskEXIT_CRITICAL(&stats_mux);
 }
 
 static void present_task_entry(void* arg) {
@@ -494,7 +530,12 @@ static void start_present(const uint16_t* picture, const uint8_t* l8, const uint
         xSemaphoreGive(present_idle);
     }
 
+    int64_t wait_start = esp_timer_get_time();
     xSemaphoreTake(present_idle, portMAX_DELAY);  // the previous picture is done
+    uint32_t waited = (uint32_t)(esp_timer_get_time() - wait_start);
+    taskENTER_CRITICAL(&stats_mux);
+    stats.wait_us += waited;
+    taskEXIT_CRITICAL(&stats_mux);
     present_picture = picture;
     present_l8      = l8;
     present_palette = palette;
