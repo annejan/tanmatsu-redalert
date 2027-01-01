@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2027 Anne Jan Brouwer
+# SPDX-License-Identifier: CC0-1.0
+# Red Alert played by nobody: copy to /sd/redalert/keys.txt and start the debug build. The app renames it at the start.
+# The card needs both expansions, as the buttons of the main menu stand lower without them.
+# <seconds after the first picture> <step> [a] [b]: port/badge_script.h. Pointer in the game's 640x400.
+# It writes a saved game "ah" in the first free savegame.NNN, and redalert.ini.
+# The card with the internal RAM full, here while the RAM for small blocks may still be free; later steps repeat it
+1 cardtest
+# The opening film, twice in case the first one came too early
+8 01
+12 01
+16 shot
+17 cardtest
+20 move -2000 -2000
+21 move 320 231
+# Start New Game, OK, Allies
+22 left
+25 move 180 23
+26 left
+29 move -241 -25
+30 shot
+31 left
+# Two films before the mission
+40 shot
+41 01
+50 01
+58 shot
+59 cardtest
+# Options, Save Mission, a name
+62 01
+65 move 62 -71
+66 left
+69 1e
+70 23
+71 shot
+72 1c
+# Load Mission: the newest is on top
+77 move 0 -20
+78 left
+81 shot
+82 1c
+92 shot
+# Options, Abort Mission, Exit Game
+94 01
+97 move 0 81
+98 left
+100 shot
+101 1c
+110 shot
+111 cardtest
+114 move -2000 -2000
+115 move 320 327
+116 left

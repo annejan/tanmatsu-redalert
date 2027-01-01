@@ -17,6 +17,8 @@
 #include "pax_fonts.h"
 #include "pax_gfx.h"
 #include "pax_text.h"
+#include "audio.h"
+#include "launcher_volume.h"
 #include "sdlog.h"
 #include "network.h"
 #include "usb_mouse.h"
@@ -122,6 +124,10 @@ void app_main(void) {
         ESP_LOGE(TAG, "Failed to initialize BSP: %s", esp_err_to_name(res));
         return;
     }
+
+    // The volume that the player set in the launcher. The keys change it for as
+    // long as the game runs.
+    audio_set_volume(launcher_volume());
 
     // The radio stays off until network play: see network.h.
     network_radio_off();

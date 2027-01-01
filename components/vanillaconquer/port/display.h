@@ -53,6 +53,13 @@ void display_present_l8_async(const uint8_t* picture, const uint32_t* palette);
 /// Wait until the picture from display_present_async() is on the panel.
 void display_present_wait(void);
 
+#ifndef VC_RELEASE
+/// For badge_script.c: write the last 8-bit picture as it went to the panel, a
+/// line "width height" and then the RGB565 pixels. With NULL it only tells
+/// whether there is a picture.
+bool display_dump(const char* path);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

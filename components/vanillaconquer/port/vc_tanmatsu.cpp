@@ -7,12 +7,15 @@
 
 #include <SDL.h>
 
+#include "badge_script.h"
 #include "crashlog.h"
 #include "dircache.h"
+#include "display.h"
 #include "profiler.h"
 #include "sdlog.h"
 
 #include "bsp/device.h"
+#include "bsp/input.h"
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_log.h"
@@ -99,6 +102,12 @@ extern "C" void vc_tanmatsu_start(void)
         ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)reason);
     }
 
+#ifndef VC_RELEASE
+    badge_script_t script = {VC_DATA_DIR, nullptr, display_dump, vc_input_mouse_move};
+    if (bsp_input_get_queue(&script.events) == ESP_OK) {
+        badge_script_start(&script);
+    }
+#endif
     TaskHandle_t& handle = game_handle;
     BaseType_t res = xTaskCreatePinnedToCoreWithCaps(
         game_task, "redalert", GAME_STACK_SIZE, nullptr, 5, &handle, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

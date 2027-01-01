@@ -58,7 +58,7 @@ or use the badge's own keys:
 | Left space bar | Left mouse button |
 | Right space bar | Right mouse button |
 | Middle space bar, or the space bar of a USB keyboard | Space |
-| Volume keys | Speaker volume |
+| Volume keys | Speaker volume, until you leave the game. It starts at the volume that is set in the launcher |
 | Other keys | The game's own keyboard commands |
 
 To stop playing, choose Exit in the game's main menu: the badge then returns
@@ -121,6 +121,10 @@ crash or a hang it starts the game once more, writes a report to the log,
 and then returns to the launcher. Add
 `RELEASE=1` to `make build` and `make install` for the release build, which
 leaves all that out (in `build/<device>-release`).
+
+The debug build also plays by itself when there is a file
+`/sd/redalert/keys.txt` (`tools/keys.txt`, two minutes;
+`port/badge_script.h`).
 
 ## How it works
 
@@ -195,8 +199,8 @@ Some parts keep their own licence:
 |---|---|
 | Vanilla Conquer (`components/vanillaconquer/vc`) | GPL-3.0-or-later with the EA terms |
 | Tanmatsu port (`main/`, `components/vanillaconquer/port/`, `shim/`) | GPL-3.0-or-later; the backends that stand in for upstream files also have the EA terms |
-| `port/display.c`, `port/display.h` (from tanmatsu-lara) | MIT |
-| `port/sdlog.c`, `port/sdlog.h`, `port/audio.c`, `port/audio.h` (from tanmatsu-lara) | BSD-2-Clause |
+| `port/display.c`, `port/display.h` (from tanmatsu-lara), `port/badge_script.c`, `port/badge_script.h` | MIT |
+| `port/sdlog.c`, `port/sdlog.h`, `port/audio.c`, `port/audio.h` (from tanmatsu-lara), `port/launcher_volume.c`, `port/launcher_volume.h` (from tanmatsu-port-kit) | BSD-2-Clause |
 | `components/badge_hid` (USB HID host) | MIT, Unlicense or CC0-1.0 (see each file) |
 | `shim/SDL_scancode.h` (values from SDL2) | Zlib |
 | Build scaffolding from tanmatsu-template | CC0-1.0 |

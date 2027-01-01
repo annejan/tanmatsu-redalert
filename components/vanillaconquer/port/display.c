@@ -23,6 +23,7 @@
 #include "display.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "bsp/display.h"
@@ -553,3 +554,21 @@ void display_present(const uint16_t* picture) {
     display_present_async(picture);
     display_present_wait();
 }
+
+#ifndef VC_RELEASE
+bool display_dump(const char* path) {
+    if (path == NULL || l8_rgb == NULL) {
+        return l8_rgb != NULL;
+    }
+    // The PPA wrote these pixels: the CPU's cache may hold older ones.
+    const size_t bytes = l8_rgb_width * l8_rgb_height * sizeof(uint16_t);
+    esp_cache_msync(l8_rgb, align_up(bytes), ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    FILE* f = fopen(path, "wb");
+    if (f == NULL) {
+        return false;
+    }
+    bool ok = fprintf(f, "%u %u\n", (unsigned)l8_rgb_width, (unsigned)l8_rgb_height) > 0;
+    ok      = fwrite(l8_rgb, 1, bytes, f) == bytes && ok;
+    return fclose(f) == 0 && ok;
+}
+#endif

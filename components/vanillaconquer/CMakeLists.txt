@@ -74,6 +74,8 @@ list(APPEND srcs
     port/vc_tanmatsu.cpp
     port/display.c
     port/audio.c
+    port/launcher_volume.c
+    port/badge_script.c
     port/minial.cpp
     port/net_tanmatsu.c
     port/crashlog.c
@@ -89,7 +91,7 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS shim ${VC} ${VC}/common ${VC}/redalert
-    PRIV_REQUIRES mbedtls bootloader_support badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer
+    PRIV_REQUIRES mbedtls bootloader_support badge-bsp esp_driver_i2s esp_netif lwip esp_lcd esp_driver_ppa esp_mm esp_timer nvs_flash
     LDFRAGMENTS linker.lf
 )
 
